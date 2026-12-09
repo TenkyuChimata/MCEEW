@@ -1,0 +1,133 @@
+[
+  {
+    "paths": ["Message.Alert.broadcast", "notifications.sources.jma_alert.message"],
+    "values": [
+      "&c緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f%origin_label%\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%",
+      "&c緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
+    ]
+  },
+  {
+    "paths": ["Message.Alert.title", "notifications.sources.jma_alert.title"],
+    "values": [
+      "&c緊急地震速報 (%flag%) %type%",
+      "&c緊急地震速報 (%flag%)"
+    ]
+  },
+  {
+    "paths": ["Message.Alert.subtitle", "notifications.sources.jma_alert.subtitle"],
+    "values": [
+      "&e%region%で震度%shindo%&eの地震"
+    ]
+  },
+  {
+    "paths": ["Message.Forecast.broadcast", "notifications.sources.jma_forecast.message"],
+    "values": [
+      "&e緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f%origin_label%\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%",
+      "&e緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
+    ]
+  },
+  {
+    "paths": ["Message.Forecast.title", "notifications.sources.jma_forecast.title"],
+    "values": [
+      "&e緊急地震速報 (%flag%) %type%",
+      "&e緊急地震速報 (%flag%)"
+    ]
+  },
+  {
+    "paths": ["Message.Forecast.subtitle", "notifications.sources.jma_forecast.subtitle"],
+    "values": [
+      "&e%region%で震度%shindo%&eの地震"
+    ]
+  },
+  {
+    "paths": ["Message.Jma.broadcast", "notifications.sources.jma_eqlist.message"],
+    "values": [
+      "&e地震情報\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f気象庁コメント: &e%info%",
+      "&e地震情報\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f津波情報: &e%info%"
+    ]
+  },
+  {
+    "paths": ["Message.Cenc.broadcast", "notifications.sources.cenc_eqlist.message"],
+    "values": [
+      "&e中国地震台网 (%flag%)\n &e%origin_time% &f发生\n &f震中: &e%region% (北纬: &e%lat%度 东经: &e%lon%度)\n &f震级: &e%mag%\n &f深度: &e%depth%\n &f最大烈度: &r%shindo%"
+    ]
+  },
+  {
+    "paths": ["Message.Sichuan.broadcast", "notifications.sources.sichuan.message"],
+    "values": [
+      "&c四川地震预警 | 第%num%报\n &e%origin_time% &f发生\n &f震中: &e%region% (北纬: &e%lat%度 东经: &e%lon%度)\n &f震级: &e%mag%\n &f深度: &e%depth%\n &f最大烈度: &r%shindo%\n &f更新时间: &e%report_time%"
+    ]
+  },
+  {
+    "paths": ["Message.Sichuan.subtitle", "notifications.sources.sichuan.subtitle"],
+    "values": [
+      "&e%region%发生烈度%shindo%&e的地震"
+    ]
+  },
+  {
+    "paths": ["Message.Fjea.broadcast", "notifications.sources.fujian.message"],
+    "values": [
+      "&c福建地震預警 | 第%num%報 %type%\n &e%origin_time% &f發生\n &f震央: &e%region% (北緯: &e%lat%度 東經: &e%lon%度)\n &f規模: &e%mag%\n &f更新時間: &e%report_time%"
+    ]
+  },
+  {
+    "paths": ["Message.Fjea.title", "notifications.sources.fujian.title"],
+    "values": [
+      "&c福建地震預警"
+    ]
+  },
+  {
+    "paths": ["Message.Fjea.subtitle", "notifications.sources.fujian.subtitle"],
+    "values": [
+      "&e%region%发生震级%mag%地震"
+    ]
+  },
+  {
+    "paths": ["Message.Cwa.broadcast", "notifications.sources.cwa.message"],
+    "values": [
+      "&c台灣地震預警 | 第%num%報\n &e%origin_time% &f發生\n &f震央: &e%region% (北緯: &e%lat%度 東經: &e%lon%度)\n &f規模: &e%mag%\n &f深度: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
+    ]
+  },
+  {
+    "paths": ["Message.Cwa.title", "notifications.sources.cwa.title"],
+    "values": [
+      "&c台灣地震預警"
+    ]
+  },
+  {
+    "paths": ["Message.Cwa.subtitle", "notifications.sources.cwa.subtitle"],
+    "values": [
+      "&e%region%发生芮氏規模%mag%地震"
+    ]
+  },
+  {
+    "paths": ["Message.CencEEW.broadcast", "notifications.sources.cenc_eew.message"],
+    "values": [
+      "&c中国地震台网地震预警 | 第%num%报\n &e%origin_time% &f发生\n &f震中: &e%region% (北纬: &e%lat%度 东经: &e%lon%度)\n &f震级: &e%mag%\n &f深度: &e%depth%\n &f最大烈度: &r%shindo%\n &f更新时间: &e%report_time%"
+    ]
+  },
+  {
+    "paths": ["Message.CencEEW.subtitle", "notifications.sources.cenc_eew.subtitle"],
+    "values": [
+      "&e%region%发生震级%mag%地震"
+    ]
+  },
+  {
+    "paths": ["Message.Chongqing.broadcast", "notifications.sources.chongqing.message"],
+    "values": [
+      "&c重庆地震预警 | 第%num%报\n &e%origin_time% &f发生\n &f震中: &e%region% (北纬: &e%lat%度 东经: &e%lon%度)\n &f震级: &e%mag%\n &f深度: &e%depth%\n &f最大烈度: &r%shindo%\n &f更新时间: &e%report_time%"
+    ]
+  },
+  {
+    "paths": ["Message.Chongqing.subtitle", "notifications.sources.chongqing.subtitle"],
+    "values": [
+      "&e%region%发生震级%mag%地震"
+    ]
+  },
+  {
+    "paths": ["time_format", "notifications.time_format"],
+    "values": [
+      "yyyy年MM月dd日 HH時mm分ss秒"
+    ]
+  }
+]

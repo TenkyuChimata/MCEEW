@@ -137,7 +137,7 @@ class VelocityNotificationDispatcherTest {
         fixture.environment.scheduler().runAll();
 
         String legacy = LegacyComponentSerializer.legacySection().serialize(player.messages().get(0));
-        assertTrue(legacy.startsWith("§c四川地震预警 | 第1报"));
+        assertTrue(legacy.startsWith("§c四川地震预警 第1报"));
         Title title = player.titles().get(0);
         assertEquals("四川地震预警",
                 PlainTextComponentSerializer.plainText().serialize(title.title()));

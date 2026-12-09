@@ -53,7 +53,7 @@ class ConfigManagerTest {
     }
 
     @Test
-    void v8UpgradePreservesCustomValuesAndAddsAllV9ChongqingDefaults() throws Exception {
+    void v8UpgradePreservesCustomValuesAndAddsChongqingDefaults() throws Exception {
         TestContext context = context(new FaultFileAccess());
         writeConfig(context.configPath, config -> {
             config.set("config-version", 8);
@@ -73,7 +73,7 @@ class ConfigManagerTest {
         YamlConfiguration upgraded = load(context.configPath);
 
         assertEquals(ConfigManager.Outcome.UPGRADED, result.outcome());
-        assertEquals(9, upgraded.getInt("config-version"));
+        assertEquals(ConfigManager.CURRENT_CONFIG_VERSION, upgraded.getInt("config-version"));
         assertFalse(upgraded.getBoolean("enable_jp"));
         assertFalse(upgraded.getBoolean("enable_sc"));
         assertEquals("yyyy-MM-dd HH:mm:ss", upgraded.getString("time_format"));
@@ -88,6 +88,29 @@ class ConfigManagerTest {
         assertTrue(upgraded.get("Sound.Chongqing.volume") instanceof Number);
         assertTrue(upgraded.get("Sound.Chongqing.pitch") instanceof Number);
         assertArrayEquals(original, Files.readAllBytes(context.dataDirectory.resolve("config.yml.v8.bak")));
+    }
+
+    @Test
+    void v9UpgradesBothPriorJmaTitlesOnlyOnExactPerSettingMatches() throws Exception {
+        TestContext context = context(new FaultFileAccess());
+        writeConfig(context.configPath, config -> {
+            config.set("config-version", 9);
+            config.set("Message.Alert.title", "&c緊急地震速報 (%flag%)");
+            config.set("Message.Forecast.title", "&e緊急地震速報 (%flag%) %type%");
+            config.set("Message.Alert.subtitle", "&e%region%で震度%shindo%&eの地震 ");
+            config.set("Message.Cwa.title", "&c緊急地震速報 (%flag%)");
+            config.set("time_format", "HH:mm");
+        });
+        byte[] original = Files.readAllBytes(context.configPath);
+        assertEquals(ConfigManager.Outcome.UPGRADED, context.manager.prepareConfig().outcome());
+        YamlConfiguration upgraded = load(context.configPath);
+        assertEquals("%status_color%緊急地震速報（%flag%）{? %type%}", upgraded.getString("Message.Alert.title"));
+        assertEquals(upgraded.getString("Message.Alert.title"), upgraded.getString("Message.Forecast.title"));
+        assertEquals("&e%region%で震度%shindo%&eの地震 ", upgraded.getString("Message.Alert.subtitle"));
+        assertEquals("&c緊急地震速報 (%flag%)", upgraded.getString("Message.Cwa.title"));
+        assertEquals("HH:mm", upgraded.getString("time_format"));
+        assertArrayEquals(original, Files.readAllBytes(context.dataDirectory.resolve("config.yml.v9.bak")));
+        assertEquals(ConfigManager.Outcome.UNCHANGED, context.manager.prepareConfig().outcome());
     }
 
     @Test
@@ -168,7 +191,7 @@ class ConfigManagerTest {
 
         assertEquals(ConfigManager.Outcome.REPAIRED, result.outcome());
         assertTrue(load(context.configPath).getBoolean("enable_cq"));
-        assertTrue(Files.exists(context.dataDirectory.resolve("config.yml.v9.bak")));
+        assertTrue(Files.exists(context.dataDirectory.resolve("config.yml.v10.bak")));
     }
 
     @Test
@@ -201,7 +224,7 @@ class ConfigManagerTest {
 
         assertEquals(ConfigManager.Outcome.RECOVERED_INVALID_YAML, result.outcome());
         assertArrayEquals(invalid, Files.readAllBytes(backup));
-        assertEquals(9, load(context.configPath).getInt("config-version"));
+        assertEquals(ConfigManager.CURRENT_CONFIG_VERSION, load(context.configPath).getInt("config-version"));
         assertFalse(Files.exists(context.dataDirectory.resolve("config.yml.tmp")));
         assertFalse(Files.exists(context.dataDirectory.resolve("config.yml.invalid.bak.tmp")));
         assertTrue(context.logs.contains("invalid and was repaired automatically"));
@@ -223,7 +246,7 @@ class ConfigManagerTest {
         assertEquals("backup creation", error.stage());
         assertArrayEquals(original, Files.readAllBytes(context.configPath));
         assertFalse(Files.exists(context.dataDirectory.resolve("config.yml.tmp")));
-        assertFalse(Files.exists(context.dataDirectory.resolve("config.yml.v9.bak.tmp")));
+        assertFalse(Files.exists(context.dataDirectory.resolve("config.yml.v10.bak.tmp")));
     }
 
     @Test
@@ -314,7 +337,7 @@ class ConfigManagerTest {
         FaultFileAccess files = new FaultFileAccess();
         TestContext context = context(files);
         writeConfig(context.configPath, config -> {
-            config.set("config-version", 10);
+            config.set("config-version", ConfigManager.CURRENT_CONFIG_VERSION + 1);
             config.set("future-setting", "keep-me");
         });
         byte[] original = Files.readAllBytes(context.configPath);
@@ -323,18 +346,18 @@ class ConfigManagerTest {
 
         assertEquals(ConfigManager.Outcome.FUTURE_VERSION, result.outcome());
         assertArrayEquals(original, Files.readAllBytes(context.configPath));
-        assertEquals(10, load(context.configPath).getInt("config-version"));
+        assertEquals(ConfigManager.CURRENT_CONFIG_VERSION + 1, load(context.configPath).getInt("config-version"));
         assertEquals("keep-me", load(context.configPath).getString("future-setting"));
         assertEquals(0, files.writeCount);
         assertEquals(0, backupCount(context.dataDirectory));
-        assertTrue(context.logs.contains("newer than supported v9"));
+        assertTrue(context.logs.contains("newer than supported v10"));
     }
 
     @Test
     void incompatibleFutureVersionFailsWithoutChangingTheFile() throws Exception {
         TestContext context = context(new FaultFileAccess());
         writeConfig(context.configPath, config -> {
-            config.set("config-version", 10);
+            config.set("config-version", ConfigManager.CURRENT_CONFIG_VERSION + 1);
             config.set("Message.Chongqing.title", null);
         });
         byte[] original = Files.readAllBytes(context.configPath);

@@ -1,6 +1,7 @@
 package jp.wolfx.mceew.velocity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
@@ -15,11 +16,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import jp.wolfx.mceew.VelocityMessageProcessor;
 import jp.wolfx.mceew.notification.NotificationSource;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -74,10 +77,42 @@ class VelocityNotificationOrchestrationTest {
 
         String alertText = LegacyComponentSerializer.legacySection().serialize(player.messages().get(0));
         String forecastText = LegacyComponentSerializer.legacySection().serialize(player.messages().get(1));
-        assertTrue(alertText.startsWith("§c緊急地震速報 (警報)"));
-        assertTrue(forecastText.startsWith("§e緊急地震速報 (予報)"));
+        assertTrue(alertText.startsWith("§c緊急地震速報（警報）"));
+        assertTrue(forecastText.startsWith("§e緊急地震速報（予報）"));
         assertTrue(player.permissionQueries().contains(NotificationSource.JMA_ALERT.getPermissionNode()));
         assertTrue(player.permissionQueries().contains(NotificationSource.JMA_FORECAST.getPermissionNode()));
+    }
+
+    @Test
+    void officialJmaExamplesReachPlayersWithTheirProductSpecificDetails() throws Exception {
+        RuntimeFixture fixture = runtimeFixture(true);
+        NotificationTestSupport.RecordingPlayer player = fixture.environment.addPlayer("player", "lobby", Set.of());
+        fixture.runtime.start();
+        Path samples = Path.of(requiredSystemProperty("mceew.reactor.root"), "mceew-core/src/test/resources/wolfx");
+        String now = ZonedDateTime.now(ZoneId.of("Asia/Tokyo")).format(DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss"));
+        for (String name : List.of("plum_warning", "forecast_update", "level_method", "cancelled")) {
+            JsonObject report = JsonParser.parseString(Files.readString(samples.resolve(name + ".json"))).getAsJsonObject();
+            report.addProperty("type", "jma_eew");
+            report.addProperty("AnnouncedTime", now);
+            fixture.connector.attempt(0).message(report.toString());
+        }
+        fixture.environment.scheduler().runAll();
+        PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
+        assertEquals(4, player.messages().size());
+        String warning = plain.serialize(player.messages().get(0));
+        assertTrue(warning.contains("警報対象地域 石川県能登"));
+        assertFalse(warning.contains("マグニチュード"));
+        assertFalse(warning.contains("深さ"));
+        String forecast = plain.serialize(player.messages().get(1));
+        assertTrue(forecast.contains("予報対象地域 静岡県西部"));
+        assertFalse(forecast.contains("警報対象地域"));
+        String level = plain.serialize(player.messages().get(2));
+        assertTrue(level.contains("検知（JST）"));
+        assertFalse(level.contains("発生"));
+        assertFalse(level.contains("10km"));
+        assertEquals("緊急地震速報（予報） 取消 第2報\n上川地方南部\n発表（JST） " + now,
+                plain.serialize(player.messages().get(3)));
+        assertEquals("上川地方南部", plain.serialize(player.titles().get(3).subtitle()));
     }
 
     @Test

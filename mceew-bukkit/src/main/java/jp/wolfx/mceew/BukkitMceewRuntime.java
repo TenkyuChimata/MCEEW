@@ -142,7 +142,7 @@ final class BukkitMceewRuntime {
             String lon = "120.26";
             String region = "台湾嘉义县";
             String mag = "4.4";
-            String type = "最終報";
+            String type = LegacyTextFormatter.finalReportType(true);
             String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
             fjEewAction(reportTime, originTime, num, lat, lon, region, mag, type);
         } else if (flag == 4) {
@@ -155,7 +155,7 @@ final class BukkitMceewRuntime {
             String mag = "6.8";
             String depth = "20km";
             String shindo = "6弱";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
+            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Taipei", originTimeStr);
             testRegional(NotificationSource.CWA_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo));
         } else if (flag == 5) {
             String originTimeStr = "2025-09-12 05:50:58";
@@ -166,7 +166,7 @@ final class BukkitMceewRuntime {
             String region = "四川阿坝州红原县";
             String mag = "4.4";
             String depth = "5km";
-            String intensity = "6.1";
+            String intensity = "6";
             String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
             testRegional(NotificationSource.CENC_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
         } else if (flag == 6) {
@@ -178,7 +178,7 @@ final class BukkitMceewRuntime {
             String region = "四川宜宾市高县";
             String mag = "4.8";
             String depth = "4km";
-            String intensity = "6.6";
+            String intensity = "7";
             String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
             testRegional(NotificationSource.CHONGQING_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
         } else {

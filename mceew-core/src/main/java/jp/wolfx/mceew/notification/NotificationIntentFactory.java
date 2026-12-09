@@ -26,9 +26,9 @@ public final class NotificationIntentFactory {
             boolean sound, NotificationProfile profile
     ) {
         boolean isJma = event instanceof JmaEewEvent;
-        String origin = event.getOriginTime().isEmpty() ? "不明" : EarthquakeTimeFormatter.format(
+        String origin = event.isCancelled() || event.getOriginTime().isEmpty() ? "不明" : EarthquakeTimeFormatter.format(
                 isJma ? EarthquakeTimeFormatter.JMA_TIME : EarthquakeTimeFormatter.CHINA_TIME,
-                outputTimeFormat, isJma ? "Asia/Tokyo" : "Asia/Shanghai", event.getOriginTime());
+                outputTimeFormat, EarthquakeTimeFormatter.sourceZone(event.notificationSource()).getId(), event.getOriginTime());
         String magnitude = unknownIfEmpty(event.getMagnitude());
         if (isJma) {
             JmaEewEvent jma = (JmaEewEvent) event;
@@ -44,8 +44,7 @@ public final class NotificationIntentFactory {
                     LegacyTextFormatter.shindo(unknownIfEmpty(jma.getMaximumIntensity())),
                     LegacyTextFormatter.jmaReportType(jma.isTraining(), jma.isAssumption(),
                             jma.isFinalReport(), jma.isCancelled()),
-                    chat, title, sound, profile, event.getEventId(), jma.getCodeType(),
-                    jma.getWarningAreas(), jma.isLevelMethod() ? "検知" : "発生");
+                    chat, title, sound, profile, jma);
         }
         if (event instanceof FujianEewEvent) {
             return fujianNotice(event.getReportTime(), origin, event.getReportNumber(),
@@ -60,7 +59,7 @@ public final class NotificationIntentFactory {
         return regionalNotice(event.notificationSource(), event.getReportTime(), origin,
                 event.getReportNumber(), event.getLatitude(), event.getLongitude(), event.getRegion(),
                 magnitude, LegacyTextFormatter.depthKilometers(regional.getDepth()), intensity,
-                chat, title, sound, profile, event.getEventId());
+                chat, title, sound, profile, event.getEventId(), regional.isCancelled());
     }
 
     private static String unknownIfEmpty(String value) {
@@ -93,28 +92,34 @@ public final class NotificationIntentFactory {
         NotificationProfile profile = alert ? alertProfile : forecastProfile;
         return jmaNotice(flag, reportTime, originTime, reportNumber, latitude, longitude,
                 region, magnitude, depth, shindo, reportType, broadcastEnabled, titleEnabled,
-                alertEnabled, profile, "", "", "", "発生");
+                alertEnabled, profile, null);
     }
 
     private static NotificationIntent jmaNotice(
             String flag, String reportTime, String originTime, String reportNumber, String latitude,
             String longitude, String region, String magnitude, String depth, String shindo,
             String reportType, boolean broadcastEnabled, boolean titleEnabled, boolean alertEnabled,
-            NotificationProfile profile, String eventId, String codeType, String warnAreas, String originLabel
+            NotificationProfile profile, JmaEewEvent event
     ) {
         NotificationSource source = "警報".equals(flag)
                 ? NotificationSource.JMA_ALERT
                 : NotificationSource.JMA_FORECAST;
+        String color = source == NotificationSource.JMA_ALERT ? "§c" : "§e";
+        if (reportType.startsWith("訓練")) color = "§b";
+        if (reportType.contains("取消")) color = "§7";
         return realtime(
                 source,
                 broadcastEnabled,
                 titleEnabled,
                 alertEnabled,
                 profile,
-                "%event_id%", eventId,
-                "%code_type%", codeType,
-                "%warn_areas%", warnAreas,
-                "%origin_label%", originLabel,
+                "%event_id%", event == null ? "" : event.getEventId(),
+                "%code_type%", event == null ? "" : event.getCodeType(),
+                "%warn_areas%", event == null ? "" : event.getWarningAreas(),
+                "%forecast_areas%", event == null ? "" : event.getForecastAreas(),
+                "%intensity_change%", event == null ? "" : event.getIntensityChange(),
+                "%origin_label%", event != null && event.isLevelMethod() ? "検知" : "発生",
+                "%status_color%", color,
                 "%flag%", flag,
                 "%report_time%", reportTime,
                 "%origin_time%", originTime,
@@ -145,7 +150,7 @@ public final class NotificationIntentFactory {
             NotificationProfile profile
     ) {
         return regionalNotice(source, reportTime, originTime, reportNumber, latitude, longitude,
-                region, magnitude, depth, intensity, broadcastEnabled, titleEnabled, alertEnabled, profile, "");
+                region, magnitude, depth, intensity, broadcastEnabled, titleEnabled, alertEnabled, profile, "", false);
     }
 
     private static NotificationIntent regionalNotice(
@@ -162,7 +167,7 @@ public final class NotificationIntentFactory {
             boolean broadcastEnabled,
             boolean titleEnabled,
             boolean alertEnabled,
-            NotificationProfile profile, String eventId
+            NotificationProfile profile, String eventId, boolean cancelled
     ) {
         return realtime(
                 source,
@@ -171,6 +176,8 @@ public final class NotificationIntentFactory {
                 alertEnabled,
                 profile,
                 "%event_id%", eventId,
+                "%type%", cancelled ? "取消" : "",
+                "%status_color%", cancelled ? "§7" : "§c",
                 "%report_time%", reportTime,
                 "%origin_time%", originTime,
                 "%num%", reportNumber,
@@ -221,6 +228,7 @@ public final class NotificationIntentFactory {
                 alertEnabled,
                 profile,
                 "%event_id%", eventId,
+                "%status_color%", "§c",
                 "%report_time%", reportTime,
                 "%origin_time%", originTime,
                 "%num%", reportNumber,

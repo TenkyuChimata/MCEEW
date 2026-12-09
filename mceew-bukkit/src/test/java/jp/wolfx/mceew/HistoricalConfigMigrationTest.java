@@ -122,7 +122,7 @@ class HistoricalConfigMigrationTest {
     }
 
     @TestFactory
-    Stream<DynamicTest> pristineHistoricalConfigsUpgradeDirectlyToV9() {
+    Stream<DynamicTest> pristineHistoricalConfigsUpgradeDirectlyToCurrentVersion() {
         return HISTORICAL_CONFIGS.stream().map(historical -> DynamicTest.dynamicTest(
                 historical.name + " pristine direct upgrade",
                 () -> {

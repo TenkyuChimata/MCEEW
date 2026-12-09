@@ -7,6 +7,8 @@ import jp.wolfx.mceew.notification.NotificationSource;
 /** Immutable common fields of one Wolfx early warning report. */
 public abstract class RealtimeEewEvent {
     private final String eventId;
+    private final String trackingId;
+    private final boolean cancelled;
     private final String reportTime;
     private final String originTime;
     private final int serial;
@@ -15,31 +17,55 @@ public abstract class RealtimeEewEvent {
     private final String region;
     private final String magnitude;
 
-    RealtimeEewEvent(JsonObject data, boolean jma) {
-        eventId = WolfxFields.text(data, "EventID");
+    RealtimeEewEvent(JsonObject data) {
+        String feed = WolfxFields.text(data, "type");
+        boolean jma = "jma_eew".equals(feed);
+        boolean cwa = "cwa_eew".equals(feed);
+        boolean cancelProduct = jma && "キャンセル報".equals(WolfxFields.optionalString(data, "CodeType"));
+        cancelled = (jma || cwa) && WolfxFields.flag(data, "isCancel", cancelProduct);
+        eventId = WolfxFields.knownText(data, "EventID");
         reportTime = WolfxFields.text(data, jma ? "AnnouncedTime" : "ReportTime");
-        originTime = WolfxFields.text(data, "OriginTime");
-        if (eventId.isEmpty() && originTime.isEmpty()) {
+        originTime = WolfxFields.knownText(data, "OriginTime");
+        String cwaId = cwa ? WolfxFields.knownText(data, "ID") : "";
+        if (!eventId.isEmpty()) {
+            trackingId = eventId;
+        } else {
+            trackingId = cwaId.isEmpty() ? originTime : "ID/" + cwaId;
+        }
+        if (trackingId.isEmpty()) {
             throw new IllegalArgumentException("Missing EEW identity");
         }
         String number = WolfxFields.text(data, jma ? "Serial" : "ReportNum");
-        if (number.isEmpty() && jma && WolfxFields.flag(data, "isCancel", false)) {
+        if (number.isEmpty() && cancelled) {
             serial = -1;
         } else {
             serial = new BigDecimal(number).intValueExact();
             if (serial < 0) throw new IllegalArgumentException("Negative EEW report number");
         }
-        latitude = WolfxFields.decimal(data, "Latitude");
-        longitude = WolfxFields.decimal(data, "Longitude");
         region = WolfxFields.text(data, jma ? "Hypocenter" : "HypoCenter");
-        String value = WolfxFields.decimal(data, "Magnitude");
-        magnitude = value.isEmpty() ? WolfxFields.decimal(data, "Magunitude") : value;
+        // Cancellations may repeat or omit the previous estimate. Keep only identifying context.
+        latitude = cancelled ? "" : WolfxFields.decimal(data, "Latitude");
+        longitude = cancelled ? "" : WolfxFields.decimal(data, "Longitude");
+        String value = cancelled ? "" : WolfxFields.decimal(data, "Magnitude");
+        magnitude = !cancelled && value.isEmpty() ? WolfxFields.decimal(data, "Magunitude") : value;
     }
 
     public abstract NotificationSource notificationSource();
 
     public String getEventId() {
         return eventId;
+    }
+
+    String trackingId() {
+        return trackingId;
+    }
+
+    public boolean isCancelled() {
+        return cancelled;
+    }
+
+    public boolean hasEstimate() {
+        return !WolfxFields.isUnknown(region) || !magnitude.isEmpty();
     }
 
     public String getReportTime() {

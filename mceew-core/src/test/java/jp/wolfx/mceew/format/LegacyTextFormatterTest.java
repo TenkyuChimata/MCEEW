@@ -3,7 +3,6 @@ package jp.wolfx.mceew.format;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class LegacyTextFormatterTest {
     @Test
@@ -31,21 +30,20 @@ class LegacyTextFormatterTest {
         assertEquals("§46+", LegacyTextFormatter.shindo("6+"));
         assertEquals("§d7", LegacyTextFormatter.shindo("7"));
         assertEquals("§funexpected", LegacyTextFormatter.shindo("unexpected"));
-        assertEquals("§fnull", LegacyTextFormatter.shindo(null));
+        assertEquals("§f不明", LegacyTextFormatter.shindo(null));
     }
 
     @Test
-    void intensityColorsPreserveRoundingClampingAndRawDisplayValue() {
-        assertEquals("§f-2", LegacyTextFormatter.intensity("-2"));
+    void intensityColorsPreserveValidValuesAndIdentifyUnknowns() {
+        assertEquals("§f不明", LegacyTextFormatter.intensity("-2"));
         assertEquals("§f0", LegacyTextFormatter.intensity("0"));
         assertEquals("§33", LegacyTextFormatter.intensity("3"));
         assertEquals("§a5", LegacyTextFormatter.intensity("5"));
         assertEquals("§26.1", LegacyTextFormatter.intensity("6.1"));
         assertEquals("§e6.6", LegacyTextFormatter.intensity("6.6"));
         assertEquals("§512", LegacyTextFormatter.intensity("12"));
-        assertEquals("§599", LegacyTextFormatter.intensity("99"));
-        assertThrows(NumberFormatException.class,
-                () -> LegacyTextFormatter.intensity("unexpected"));
+        assertEquals("§f不明", LegacyTextFormatter.intensity("99"));
+        assertEquals("§f不明", LegacyTextFormatter.intensity("unexpected"));
     }
 
     @Test
@@ -65,6 +63,6 @@ class LegacyTextFormatterTest {
     @Test
     void finalReportTypePreservesTheFujianDisplayValue() {
         assertEquals("", LegacyTextFormatter.finalReportType(false));
-        assertEquals("最終報", LegacyTextFormatter.finalReportType(true));
+        assertEquals("最终报", LegacyTextFormatter.finalReportType(true));
     }
 }

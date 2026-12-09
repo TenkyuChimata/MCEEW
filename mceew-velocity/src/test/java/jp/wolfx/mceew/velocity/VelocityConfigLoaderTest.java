@@ -10,12 +10,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Set;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.yaml.snakeyaml.Yaml;
 
 class VelocityConfigLoaderTest {
     @TempDir
@@ -51,7 +53,7 @@ class VelocityConfigLoaderTest {
         assertTrue(content.contains("mode: all"));
         for (String placeholder : new String[]{
             "%flag%", "%report_time%", "%origin_time%", "%num%", "%lat%", "%lon%",
-            "%region%", "%mag%", "%depth%", "%shindo%", "%type%", "%info%", "# \\n New line"
+            "%region%", "%mag%", "%depth%", "%shindo%", "%type%", "%info%", "%report_title%", "%warn_areas%", "%max_lpgm%"
         }) {
             assertTrue(content.contains(placeholder), placeholder);
         }
@@ -68,18 +70,12 @@ class VelocityConfigLoaderTest {
                 NotificationSource.JMA_EARTHQUAKE_LIST).chat());
         assertTrue(notifications.proxyChannels(
                 NotificationSource.CENC_EARTHQUAKE_LIST).chat());
-        assertEquals("§e地震情報\n §e%origin_time% §f発生\n"
-                        + " §f震央: §e%region% (北緯: §e%lat%度 東経: §e%lon%度)\n"
-                        + " §fマグニチュード: §e%mag%\n §f深さ: §e%depth%\n"
-                        + " §f最大震度: §r%shindo%\n §f気象庁コメント: §e%info%",
-                notifications.source(NotificationSource.JMA_EARTHQUAKE_LIST)
-                        .earthquakeListTemplate());
-        assertEquals("§e中国地震台网 (%flag%)\n §e%origin_time% §f发生\n"
-                        + " §f震中: §e%region% (北纬: §e%lat%度 东经: §e%lon%度)\n"
-                        + " §f震级: §e%mag%\n §f深度: §e%depth%\n"
-                        + " §f最大烈度: §r%shindo%",
-                notifications.source(NotificationSource.CENC_EARTHQUAKE_LIST)
-                        .earthquakeListTemplate());
+        String jma = notifications.source(NotificationSource.JMA_EARTHQUAKE_LIST).earthquakeListTemplate();
+        assertTrue(jma.startsWith("§b気象庁 %report_title%"));
+        assertTrue(jma.contains("{?\n§f最大長周期地震動階級 §e%max_lpgm%}"));
+        String cenc = notifications.source(NotificationSource.CENC_EARTHQUAKE_LIST).earthquakeListTemplate();
+        assertTrue(cenc.startsWith("§b中国地震台网 地震速报"));
+        assertTrue(cenc.contains("{?\n§f发布（UTC+8） %report_time%}"));
     }
 
     @Test
@@ -215,9 +211,49 @@ class VelocityConfigLoaderTest {
         assertTrue(policy.chat());
         assertTrue(policy.title());
         assertTrue(policy.sound());
-        assertEquals("yyyy年MM月dd日 HH時mm分ss秒",
+        assertEquals("yyyy-MM-dd HH:mm:ss",
                 snapshot.notificationConfig().timeFormat());
         assertArrayEquals(original, Files.readAllBytes(config));
+    }
+
+    @Test
+    void oldBundledTitleUpgradesWithoutRewritingCustomSettings() throws Exception {
+        String yaml = validConfig("all") + "notifications:\n  sources:\n    jma_alert:\n"
+                + "      title: '&c緊急地震速報 (%flag%)'\n      subtitle: ' %region% '";
+        Path config = writeConfig(yaml.getBytes(StandardCharsets.UTF_8));
+        VelocityNotificationConfig settings = new VelocityConfigLoader(config.getParent()).load().notificationConfig();
+        NotificationIntent notice = NotificationIntentFactory.jma("警報", "", "", "1", "", "", "能登半島沖",
+                "", "", "", "最終報", false, true, false,
+                settings.source(NotificationSource.JMA_ALERT).profile(), settings.source(NotificationSource.JMA_FORECAST).profile());
+        assertEquals("§c緊急地震速報（警報） 最終報", notice.getTitle().renderTitle());
+        assertEquals(" 能登半島沖 ", notice.getTitle().renderSubtitle());
+        assertEquals(yaml, Files.readString(config));
+    }
+
+    @Test
+    void everyBundledChatTitleAndSubtitleAgreesAcrossPlatforms() throws IOException {
+        Map<String, String> names = Map.of("Alert", "jma_alert", "Forecast", "jma_forecast", "Fjea", "fujian",
+                "Sichuan", "sichuan", "Chongqing", "chongqing", "Cwa", "cwa", "CencEEW", "cenc_eew",
+                "Jma", "jma_eqlist", "Cenc", "cenc_eqlist");
+        Map<?, ?> standalone = bundledSection("bukkit", "Message");
+        for (String proxy : new String[]{"velocity", "bungeecord"}) {
+            Map<?, ?> sources = bundledSection(proxy, "notifications", "sources");
+            for (Map.Entry<String, String> source : names.entrySet()) {
+                Map<?, ?> messages = (Map<?, ?>) standalone.get(source.getKey());
+                Map<?, ?> settings = (Map<?, ?>) sources.get(source.getValue());
+                for (Object field : messages.keySet()) {
+                    String key = "broadcast".equals(field) ? "message" : field.toString();
+                    assertEquals(messages.get(field), settings.get(key), proxy + "/" + source.getValue() + "/" + key);
+                }
+            }
+        }
+    }
+
+    private static Map<?, ?> bundledSection(String platform, String... keys) throws IOException {
+        Path path = Path.of(System.getProperty("mceew.reactor.root"), "mceew-" + platform, "src/main/resources/config.yml");
+        Map<?, ?> section = new Yaml().load(Files.readString(path));
+        for (String key : keys) section = (Map<?, ?>) section.get(key);
+        return section;
     }
 
     @Test
@@ -244,15 +280,12 @@ class VelocityConfigLoaderTest {
                 snapshot.notificationConfig().source(NotificationSource.JMA_ALERT).profile(),
                 snapshot.notificationConfig().source(NotificationSource.JMA_FORECAST).profile());
 
-        assertEquals("§c緊急地震速報 (警報) | 第7報 最終報\n"
-                        + " §eorigin §f発生\n"
-                        + " §f震央: §eRegion (北緯: §e35.0度 東経: §e139.0度)\n"
-                        + " §fマグニチュード: §e6.0\n"
-                        + " §f深さ: §e10km\n"
-                        + " §f最大震度: §r§c6弱\n"
-                        + " §f更新時間: §ereport",
+        assertEquals("§c緊急地震速報（警報） 最終報 第7報\n"
+                        + "§f最大予測震度 §c6弱\n"
+                        + "§eRegion　§fマグニチュード §e6.0　§f深さ §e10km\n"
+                        + "§f発生（JST） origin\n§f発表（JST） report",
                 intent.getChat().render());
-        assertEquals("§c緊急地震速報 (警報) 最終報", intent.getTitle().renderTitle());
+        assertEquals("§c緊急地震速報（警報） 最終報", intent.getTitle().renderTitle());
     }
 
     @Test

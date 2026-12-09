@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
+import jp.wolfx.mceew.notification.NotificationSource;
 
 /**
  * Preserves the time conversion and freshness rules used by MCEEW events.
@@ -17,6 +18,19 @@ public final class EarthquakeTimeFormatter {
     private static final Duration FRESHNESS = Duration.ofMinutes(10);
 
     private EarthquakeTimeFormatter() {
+    }
+
+    public static ZoneId sourceZone(NotificationSource source) {
+        switch (source) {
+            case JMA_ALERT:
+            case JMA_FORECAST:
+            case JMA_EARTHQUAKE_LIST:
+                return ZoneId.of("Asia/Tokyo");
+            case CWA_EEW:
+                return ZoneId.of("Asia/Taipei");
+            default:
+                return ZoneId.of("Asia/Shanghai");
+        }
     }
 
     public static String format(

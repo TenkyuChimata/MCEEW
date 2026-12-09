@@ -12,15 +12,16 @@ public final class JmaEewEvent extends RealtimeEewEvent {
     private final boolean warning;
     private final String codeType;
     private final String warningAreas;
+    private final String forecastAreas;
+    private final String intensityChange;
     private final String depth;
     private final String maximumIntensity;
     private final boolean training;
     private final boolean assumption;
     private final boolean finalReport;
-    private final boolean cancelled;
 
     JmaEewEvent(JsonObject data) {
-        super(data, true);
+        super(data);
         if (data.has("isWarn") && !data.get("isWarn").isJsonNull()) {
             warning = WolfxFields.flag(data, "isWarn", false);
         } else {
@@ -31,30 +32,37 @@ public final class JmaEewEvent extends RealtimeEewEvent {
             warning = title.contains("警報");
         }
         codeType = WolfxFields.text(data, "CodeType");
-        warningAreas = parseWarningAreas(data.get("WarnArea"));
-        depth = WolfxFields.decimal(data, "Depth");
-        maximumIntensity = WolfxFields.text(data, "MaxIntensity");
+        Set<String> warnings = new LinkedHashSet<>();
+        Set<String> forecasts = new LinkedHashSet<>();
+        if (!isCancelled()) collectAreas(data.get("WarnArea"), warnings, forecasts);
+        warningAreas = summarize(warnings);
+        forecastAreas = summarize(forecasts);
+        JsonElement change = data.get("MaxIntChange");
+        String description = !isCancelled() && change != null && change.isJsonObject()
+                ? WolfxFields.optionalString(change.getAsJsonObject(), "String") : "";
+        intensityChange = description.startsWith("不明") || "ほとんど変化なし".equals(description) || "変化なし".equals(description)
+                ? "" : description;
+        depth = isCancelled() ? "" : WolfxFields.decimal(data, "Depth");
+        maximumIntensity = isCancelled() ? "" : WolfxFields.text(data, "MaxIntensity");
         training = WolfxFields.flag(data, "isTraining", false);
         assumption = WolfxFields.flag(data, "isAssumption", false);
         finalReport = WolfxFields.flag(data, "isFinal", false);
-        cancelled = WolfxFields.flag(data, "isCancel", false);
     }
 
-    private static String parseWarningAreas(JsonElement areas) {
-        Set<String> names = new LinkedHashSet<>();
-        if (areas != null && areas.isJsonArray()) {
-            for (JsonElement element : areas.getAsJsonArray()) {
-                if (!element.isJsonObject()) continue;
-                JsonObject area = element.getAsJsonObject();
-                JsonElement name = area.get("Chiiki");
-                JsonElement type = area.get("Type");
-                if (type != null && type.isJsonPrimitive() && "警報".equals(type.getAsString())
-                        && name != null && name.isJsonPrimitive() && name.getAsJsonPrimitive().isString()
-                        && !name.getAsString().isBlank()) {
-                    names.add(name.getAsString().trim());
-                }
-            }
+    private static void collectAreas(JsonElement areas, Set<String> warnings, Set<String> forecasts) {
+        if (areas == null || !areas.isJsonArray()) return;
+        for (JsonElement element : areas.getAsJsonArray()) {
+            if (!element.isJsonObject()) continue;
+            JsonObject area = element.getAsJsonObject();
+            String region = WolfxFields.optionalString(area, "Chiiki");
+            if (WolfxFields.isUnknown(region)) continue;
+            String type = WolfxFields.optionalString(area, "Type");
+            if ("警報".equals(type)) warnings.add(region);
+            if ("予報".equals(type)) forecasts.add(region);
         }
+    }
+
+    private static String summarize(Set<String> names) {
         int limit = 8;
         String summary = names.stream().limit(limit).collect(Collectors.joining("、"));
         return names.size() <= limit ? summary : summary + " ほか" + (names.size() - limit) + "地域";
@@ -75,6 +83,20 @@ public final class JmaEewEvent extends RealtimeEewEvent {
 
     public String getWarningAreas() {
         return warningAreas;
+    }
+
+    public String getForecastAreas() {
+        return forecastAreas;
+    }
+
+    public String getIntensityChange() {
+        return intensityChange;
+    }
+
+    @Override
+    public boolean hasEstimate() {
+        return super.hasEstimate() || !WolfxFields.isUnknown(maximumIntensity)
+                || !warningAreas.isEmpty() || !forecastAreas.isEmpty();
     }
 
     public boolean isLevelMethod() {
@@ -100,9 +122,5 @@ public final class JmaEewEvent extends RealtimeEewEvent {
     @Override
     public boolean isFinalReport() {
         return finalReport;
-    }
-
-    public boolean isCancelled() {
-        return cancelled;
     }
 }

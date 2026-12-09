@@ -12,7 +12,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MceewFormattingCharacterizationTest {
@@ -95,17 +94,17 @@ class MceewFormattingCharacterizationTest {
     }
 
     @Test
-    void chinaIntensityLegacyColorsRoundAndClampCurrentInput() {
+    void chinaIntensityColorsRoundValidValuesAndIdentifyUnknowns() {
         MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
-        assertEquals("§f-2", intensity(harness, "-2"));
+        assertEquals("§f不明", intensity(harness, "-2"));
         assertEquals("§f0", intensity(harness, "0"));
         assertEquals("§33", intensity(harness, "3"));
         assertEquals("§a5", intensity(harness, "5"));
         assertEquals("§26.1", intensity(harness, "6.1"));
         assertEquals("§e6.6", intensity(harness, "6.6"));
         assertEquals("§512", intensity(harness, "12"));
-        assertEquals("§599", intensity(harness, "99"));
-        assertThrows(NumberFormatException.class, () -> intensity(harness, "unexpected"));
+        assertEquals("§f不明", intensity(harness, "99"));
+        assertEquals("§f不明", intensity(harness, "unexpected"));
     }
 
     @Test
@@ -171,10 +170,10 @@ class MceewFormattingCharacterizationTest {
         harness.route(jma.toString());
         harness.route(cenc.toString());
 
-        assertEquals("2024年01月01日 16時10分08秒|37.6|137.2|能登半島沖|7.4|10km|§d7|"
+        assertEquals("2024-01-01 16:10:08|37.6|137.2|能登半島沖|7.4|10km|§d7|"
                         + "津波警報等（大津波警報・津波警報あるいは津波注意報）を発表中",
                 harness.console.get(0));
-        assertEquals("正式测定|2026年08月09日 12時34分56秒|30.1|120.2|四川测试地区|5.2|10km|§26",
+        assertEquals("正式测定|2026-08-09 12:34:56|30.1|120.2|四川测试地区|5.2|10km|§26",
                 harness.console.get(1));
     }
 

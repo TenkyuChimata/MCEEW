@@ -1,6 +1,8 @@
 The seven feed files are verbatim query responses from a single Wolfx `all_eew` connection
-on 2026-12-09. The list digests cover the original 50 rows. The CWA test sample is
-[cwa_eew.json](../websocket/current-schema/cwa_eew.json).
+on 2026-12-09. The list digests cover the original 50 rows.
+[cwa_eew.json](cwa_eew.json) is the unmodified CWA HTTP response retrieved on
+2026-12-09. It includes a numeric `ID` and `isCancel: false`. Tests supply the
+WebSocket discriminator and construct cancellation variants in memory.
 
 The six named JMA examples are historical HTTP payloads from the examples linked by
 [Wolfx Open API](https://wolfx.jp/docs/open-api), under
