@@ -13,7 +13,7 @@
 
     <properties>
         <revision>2.10.0</revision>
-        <plexus-utils3.version>3.7.0</plexus-utils3.version>
+        <plexus-utils.version>4.3.0</plexus-utils.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -35,7 +35,7 @@
                         <dependency>
                             <groupId>org.codehaus.plexus</groupId>
                             <artifactId>plexus-utils</artifactId>
-                            <version>4.3.0</version>
+                            <version>${plexus-utils.version}</version>
                         </dependency>
                     </dependencies>
                 </plugin>
@@ -47,7 +47,7 @@
                         <dependency>
                             <groupId>org.codehaus.plexus</groupId>
                             <artifactId>plexus-utils</artifactId>
-                            <version>${plexus-utils3.version}</version>
+                            <version>${plexus-utils.version}</version>
                         </dependency>
                     </dependencies>
                 </plugin>
@@ -74,7 +74,13 @@
                         <dependency>
                             <groupId>org.codehaus.plexus</groupId>
                             <artifactId>plexus-utils</artifactId>
-                            <version>${plexus-utils3.version}</version>
+                            <version>${plexus-utils.version}</version>
+                        </dependency>
+                        <!-- Shade uses XmlStreamWriter, which moved out of plexus-utils in 4.x. -->
+                        <dependency>
+                            <groupId>org.codehaus.plexus</groupId>
+                            <artifactId>plexus-xml</artifactId>
+                            <version>3.0.1</version>
                         </dependency>
                     </dependencies>
                 </plugin>
