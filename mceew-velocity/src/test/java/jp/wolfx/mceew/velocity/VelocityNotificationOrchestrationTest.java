@@ -345,7 +345,7 @@ class VelocityNotificationOrchestrationTest {
                 1, true,
                 sources[0], sources[1], sources[2],
                 sources[3], sources[4], sources[5],
-                loaded.notificationConfig());
+                loaded.notificationConfig(), loaded.minimumIntensity());
         NotificationTestSupport.Environment environment = new NotificationTestSupport.Environment();
         TestVelocityApi.CapturingLogger logger = TestVelocityApi.logger();
         VelocityDelayScheduler scheduler = new VelocityDelayScheduler(environment.proxy(), this);

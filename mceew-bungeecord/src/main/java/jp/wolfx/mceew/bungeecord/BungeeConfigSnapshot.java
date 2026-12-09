@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.notification.NotificationSource;
 
 final class BungeeConfigSnapshot {
@@ -196,6 +197,7 @@ final class BungeeConfigSnapshot {
     private final int platformConfigVersion;
     private final boolean runtimeEnabled;
     private final SourceGates sourceGates;
+    private final MinimumIntensity minimumIntensity;
     private final String timeFormat;
     private final ChannelPolicy notificationDefaults;
     private final Map<NotificationSource, SourceSettings> notificationSources;
@@ -208,6 +210,7 @@ final class BungeeConfigSnapshot {
             int platformConfigVersion,
             boolean runtimeEnabled,
             SourceGates sourceGates,
+            MinimumIntensity minimumIntensity,
             String timeFormat,
             ChannelPolicy notificationDefaults,
             Map<NotificationSource, SourceSettings> notificationSources,
@@ -219,6 +222,7 @@ final class BungeeConfigSnapshot {
         this.platformConfigVersion = platformConfigVersion;
         this.runtimeEnabled = runtimeEnabled;
         this.sourceGates = Objects.requireNonNull(sourceGates, "sourceGates");
+        this.minimumIntensity = Objects.requireNonNull(minimumIntensity, "minimumIntensity");
         this.timeFormat = Objects.requireNonNull(timeFormat, "timeFormat");
         this.notificationDefaults = Objects.requireNonNull(
                 notificationDefaults, "notificationDefaults");
@@ -239,6 +243,10 @@ final class BungeeConfigSnapshot {
 
     SourceGates sourceGates() {
         return sourceGates;
+    }
+
+    MinimumIntensity minimumIntensity() {
+        return minimumIntensity;
     }
 
     String timeFormat() {

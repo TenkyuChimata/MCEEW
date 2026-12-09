@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Set;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
 import jp.wolfx.mceew.format.PreviousMessageDefaults;
+import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.notification.NotificationProfile;
 import jp.wolfx.mceew.notification.NotificationSource;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -140,6 +141,12 @@ final class VelocityConfigLoader {
         VelocityTargetConfig targetConfig = parseTargets(root);
         VelocityNotificationConfig notificationConfig = parseNotifications(
                 root, bundled, targetConfig);
+        MinimumIntensity minimumIntensity;
+        try {
+            minimumIntensity = MinimumIntensity.fromConfig(root.get(MinimumIntensity.CONFIG_KEY));
+        } catch (IllegalArgumentException error) {
+            throw new VelocityConfigException(error.getMessage(), error);
+        }
         return new VelocityConfigSnapshot(
                 version,
                 runtimeEnabled,
@@ -149,7 +156,7 @@ final class VelocityConfigLoader {
                 cwaEnabled,
                 cencEnabled,
                 chongqingEnabled,
-                notificationConfig);
+                notificationConfig, minimumIntensity);
     }
 
     private static Map<?, ?> loadMapping(Reader reader, String description)

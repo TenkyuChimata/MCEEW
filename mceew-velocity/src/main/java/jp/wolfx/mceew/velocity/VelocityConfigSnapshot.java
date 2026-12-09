@@ -1,5 +1,7 @@
 package jp.wolfx.mceew.velocity;
 
+import jp.wolfx.mceew.message.MinimumIntensity;
+
 final class VelocityConfigSnapshot {
     private final int platformConfigVersion;
     private final boolean runtimeEnabled;
@@ -10,6 +12,7 @@ final class VelocityConfigSnapshot {
     private final boolean cencEnabled;
     private final boolean chongqingEnabled;
     private final VelocityNotificationConfig notificationConfig;
+    private final MinimumIntensity minimumIntensity;
 
     VelocityConfigSnapshot(
             int platformConfigVersion,
@@ -22,7 +25,7 @@ final class VelocityConfigSnapshot {
             boolean chongqingEnabled
     ) {
         this(platformConfigVersion, runtimeEnabled, jmaEnabled, sichuanEnabled,
-                fujianEnabled, cwaEnabled, cencEnabled, chongqingEnabled, null);
+                fujianEnabled, cwaEnabled, cencEnabled, chongqingEnabled, null, MinimumIntensity.NONE);
     }
 
     VelocityConfigSnapshot(
@@ -34,7 +37,8 @@ final class VelocityConfigSnapshot {
             boolean cwaEnabled,
             boolean cencEnabled,
             boolean chongqingEnabled,
-            VelocityNotificationConfig notificationConfig
+            VelocityNotificationConfig notificationConfig,
+            MinimumIntensity minimumIntensity
     ) {
         this.platformConfigVersion = platformConfigVersion;
         this.runtimeEnabled = runtimeEnabled;
@@ -45,6 +49,7 @@ final class VelocityConfigSnapshot {
         this.cencEnabled = cencEnabled;
         this.chongqingEnabled = chongqingEnabled;
         this.notificationConfig = notificationConfig;
+        this.minimumIntensity = minimumIntensity;
     }
 
     int platformConfigVersion() {
@@ -88,5 +93,9 @@ final class VelocityConfigSnapshot {
 
     VelocityNotificationConfig notificationConfigOrNull() {
         return notificationConfig;
+    }
+
+    MinimumIntensity minimumIntensity() {
+        return minimumIntensity;
     }
 }

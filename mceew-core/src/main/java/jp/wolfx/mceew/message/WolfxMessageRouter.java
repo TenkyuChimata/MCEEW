@@ -73,7 +73,7 @@ public final class WolfxMessageRouter {
         }
     }
 
-    private MessageType messageType(String wireType) {
+    static MessageType messageType(String wireType) {
         switch (wireType) {
             case "jma_eew":
                 return MessageType.JMA_EEW;

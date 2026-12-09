@@ -1,6 +1,7 @@
 package jp.wolfx.mceew.velocity;
 
 import static jp.wolfx.mceew.testing.WolfxFixtures.fixture;
+import static jp.wolfx.mceew.testing.WolfxFixtures.currentReport;
 import static jp.wolfx.mceew.testing.WolfxFixtures.freshFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -85,6 +86,36 @@ class VelocityTransactionalReloadTest {
                 LEGACY.serialize(player.messages().get(player.messages().size() - 1)));
         assertEquals(1, harness.runtimeCreations.get());
         assertEquals(1, runtime.coreLogHandlerCount());
+    }
+
+    @Test
+    void thresholdReloadAppliesToTheNextRevisionAndRejectsInvalidSettingsAtomically() {
+        String base = config(true, true, "CUSTOM %num%", "all");
+        ReloadHarness harness = reloadHarness("minimum", base + "minimum_intensity: {sc_eew: 7}\n");
+        NotificationTestSupport.RecordingPlayer player = harness.environment.addPlayer("recipient", "lobby", Set.of());
+        JsonObject report = currentReport("sc_eew");
+        harness.connector.attempt(0).message(report.toString());
+        harness.environment.scheduler().runAll();
+        assertTrue(player.messages().isEmpty());
+        assertTrue(player.sounds().isEmpty());
+        assertTrue(player.titles().isEmpty());
+        assertTrue(harness.environment.consoleMessages().isEmpty());
+
+        writeConfig(harness.dataDirectory, base + "minimum_intensity: {sc_eew: '5+'}\n");
+        assertEquals(List.of(MCEEWVelocity.ReloadOutcome.FAILED), harness.reload());
+        report.addProperty("ReportNum", 2);
+        assertEquals(VelocityMessageProcessor.Outcome.BELOW_MINIMUM,
+                harness.runtime().processApplicationMessage(report.toString()).outcome());
+        writeConfig(harness.dataDirectory, base + "minimum_intensity: {sc_eew: 5}\n");
+        assertEquals(List.of(MCEEWVelocity.ReloadOutcome.SUCCESS), harness.reload());
+        harness.connector.attempt(0).message(report.toString()); // replay remains silent
+        report.addProperty("ReportNum", 3);
+        harness.connector.attempt(0).message(report.toString());
+        harness.environment.scheduler().runAll();
+        assertEquals(List.of("CUSTOM 3"), legacy(player.messages()));
+        assertEquals(1, player.titles().size());
+        assertEquals(1, player.sounds().size());
+        assertEquals(1, harness.environment.consoleMessages().size());
     }
 
     @Test

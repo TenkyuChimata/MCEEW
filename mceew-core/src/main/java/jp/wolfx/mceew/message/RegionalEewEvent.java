@@ -28,13 +28,10 @@ public final class RegionalEewEvent extends RealtimeEewEvent {
         super(data);
         this.source = source;
         depth = isCancelled() ? "" : WolfxFields.decimal(data, "Depth");
-        if (isCancelled()) {
-            maximumIntensity = "";
-        } else if (source == Source.CWA) {
-            maximumIntensity = WolfxFields.text(data, "MaxIntensity");
+        if (source == Source.CWA) {
+            maximumIntensity = predictedIntensity;
         } else {
-            String intensity = WolfxFields.decimal(data, "MaxIntensity");
-            maximumIntensity = intensity.isEmpty() ? "" : roundIntensity(intensity);
+            maximumIntensity = WolfxFields.isUnknown(predictedIntensity) ? "" : roundIntensity(predictedIntensity);
         }
     }
 

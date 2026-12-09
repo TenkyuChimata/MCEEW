@@ -1,5 +1,6 @@
 package jp.wolfx.mceew;
 
+import com.google.gson.JsonObject;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,34 @@ class MceewCommandCharacterizationTest {
         assertTrue(messages.get(0).contains("津波警報等"));
         assertTrue(messages.get(1).startsWith("§b中国地震台网 地震速报（正式测定）\n"));
         assertTrue(messages.get(1).contains("四川测试地区"));
+    }
+
+    @Test
+    void minimumIntensitySilencesAutomaticDeliveryWhileInfoAndTestCommandsStillWork() {
+        YamlConfiguration config = MceewCharacterizationSupport.defaultConfiguration();
+        config.set("minimum_intensity.sc_eew", 6);
+        config.set("minimum_intensity.cenc_eqlist", 9);
+        config.set("Message.Cenc.broadcast", "CUSTOM %region%");
+        MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness(config);
+        harness.routeFresh("sc_eew");
+        JsonObject list = MceewCharacterizationSupport.fixture("cenc_eqlist");
+        harness.route(list.toString());
+        list.addProperty("md5", "c".repeat(32));
+        list.getAsJsonObject("No1").addProperty("location", "updated");
+        harness.route(list.toString());
+        assertTrue(harness.console.isEmpty());
+        assertTrue(harness.player.chat.isEmpty());
+        assertTrue(harness.player.titles.isEmpty());
+        assertTrue(harness.player.sounds.isEmpty());
+
+        List<String> replies = new ArrayList<>();
+        CommandSender operator = MceewCharacterizationSupport.sender(true, replies);
+        assertTrue(command(harness, operator, "info", "cenc"));
+        assertEquals(List.of("CUSTOM updated"), replies);
+        assertTrue(command(harness, operator, "test", "sc"));
+        assertEquals(2, harness.player.chat.size());
+        assertEquals(1, harness.player.titles.size());
+        assertEquals(1, harness.player.sounds.size());
     }
 
     @Test

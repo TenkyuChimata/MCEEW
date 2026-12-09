@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
+import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.message.RealtimeReportTracker;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.message.WolfxFields;
@@ -18,7 +19,7 @@ public class WolfxMessageProcessor {
         boolean isFresh(String reportTime, String pattern, ZoneId zone);
     }
 
-    /** Immutable source-gate and presentation policy captured for one application message. */
+    /** Source switches, notification minimums and time format captured for one application message. */
     public static final class ProcessingPolicy {
         private final boolean jmaEnabled;
         private final boolean sichuanEnabled;
@@ -27,6 +28,7 @@ public class WolfxMessageProcessor {
         private final boolean cencEnabled;
         private final boolean chongqingEnabled;
         private final String outputTimeFormat;
+        private final MinimumIntensity minimumIntensity;
 
         public ProcessingPolicy(
                 boolean jmaEnabled,
@@ -37,6 +39,15 @@ public class WolfxMessageProcessor {
                 boolean chongqingEnabled,
                 String outputTimeFormat
         ) {
+            this(jmaEnabled, sichuanEnabled, fujianEnabled, cwaEnabled, cencEnabled,
+                    chongqingEnabled, outputTimeFormat, MinimumIntensity.NONE);
+        }
+
+        public ProcessingPolicy(
+                boolean jmaEnabled, boolean sichuanEnabled, boolean fujianEnabled,
+                boolean cwaEnabled, boolean cencEnabled, boolean chongqingEnabled,
+                String outputTimeFormat, MinimumIntensity minimumIntensity
+        ) {
             this.jmaEnabled = jmaEnabled;
             this.sichuanEnabled = sichuanEnabled;
             this.fujianEnabled = fujianEnabled;
@@ -45,6 +56,7 @@ public class WolfxMessageProcessor {
             this.chongqingEnabled = chongqingEnabled;
             this.outputTimeFormat = Objects.requireNonNull(
                     outputTimeFormat, "outputTimeFormat");
+            this.minimumIntensity = Objects.requireNonNull(minimumIntensity, "minimumIntensity");
         }
     }
 
@@ -55,6 +67,8 @@ public class WolfxMessageProcessor {
         CACHE_FIRST_VALUE,
         CACHE_UNCHANGED,
         CACHE_CHANGED,
+        /** Accepted and tracked EEW or changed list head that is ineligible for automatic delivery. */
+        BELOW_MINIMUM,
         IGNORED
     }
 
@@ -204,10 +218,12 @@ public class WolfxMessageProcessor {
         if (!event.isCancelled() && !event.hasEstimate()) {
             throw new IllegalArgumentException("EEW report contains no earthquake estimate");
         }
-        if (!reports.accept(type, event)) {
+        RealtimeReportTracker.Decision decision = reports.accept(type, event, policy.minimumIntensity);
+        if (decision == RealtimeReportTracker.Decision.IGNORED) {
             return result(type, Outcome.IGNORED, null, null);
         }
-        return result(type, Outcome.FRESH_REALTIME, event, null);
+        return result(type, decision == RealtimeReportTracker.Decision.NOTIFY
+                ? Outcome.FRESH_REALTIME : Outcome.BELOW_MINIMUM, event, null);
     }
 
     private boolean sourceEnabled(
@@ -242,9 +258,12 @@ public class WolfxMessageProcessor {
         }
         EarthquakeInfoCache.JmaSnapshot snapshot = new EarthquakeInfoCache.JmaSnapshot(
                 data, latest, policy.outputTimeFormat);
-        EarthquakeInfoCache.UpdateResult update = earthquakeInfoCache.updateJma(snapshot);
+        WolfxMessageRouter.MessageType type = WolfxMessageRouter.MessageType.JMA_EARTHQUAKE_LIST;
+        boolean significantLongPeriod = "3".equals(snapshot.maxLpgm) || "4".equals(snapshot.maxLpgm);
+        EarthquakeInfoCache.UpdateResult update = earthquakeInfoCache.updateJma(snapshot,
+                significantLongPeriod || policy.minimumIntensity.allows(type, snapshot.intensity));
         return cacheResult(
-                WolfxMessageRouter.MessageType.JMA_EARTHQUAKE_LIST,
+                type,
                 update,
                 jmaPresentation(update == EarthquakeInfoCache.UpdateResult.UNCHANGED
                         ? earthquakeInfoCache.getJma() : snapshot));
@@ -254,9 +273,11 @@ public class WolfxMessageProcessor {
         JsonObject latest = data.getAsJsonObject("No1");
         EarthquakeInfoCache.CencSnapshot snapshot = new EarthquakeInfoCache.CencSnapshot(
                 data, latest, policy.outputTimeFormat);
-        EarthquakeInfoCache.UpdateResult update = earthquakeInfoCache.updateCenc(snapshot);
+        WolfxMessageRouter.MessageType type = WolfxMessageRouter.MessageType.CENC_EARTHQUAKE_LIST;
+        EarthquakeInfoCache.UpdateResult update = earthquakeInfoCache.updateCenc(snapshot,
+                policy.minimumIntensity.allows(type, snapshot.intensity));
         return cacheResult(
-                WolfxMessageRouter.MessageType.CENC_EARTHQUAKE_LIST,
+                type,
                 update,
                 cencPresentation(update == EarthquakeInfoCache.UpdateResult.UNCHANGED
                         ? earthquakeInfoCache.getCenc() : snapshot));
@@ -274,6 +295,8 @@ public class WolfxMessageProcessor {
                 return result(type, Outcome.CACHE_UNCHANGED, null, presentation);
             case CHANGED:
                 return result(type, Outcome.CACHE_CHANGED, null, presentation);
+            case BELOW_MINIMUM:
+                return result(type, Outcome.BELOW_MINIMUM, null, presentation);
             default:
                 throw new IllegalStateException("Unhandled cache transition: " + update);
         }

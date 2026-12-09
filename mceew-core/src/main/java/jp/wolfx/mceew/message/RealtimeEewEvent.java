@@ -16,6 +16,7 @@ public abstract class RealtimeEewEvent {
     private final String longitude;
     private final String region;
     private final String magnitude;
+    final String predictedIntensity;
 
     RealtimeEewEvent(JsonObject data) {
         String feed = WolfxFields.text(data, "type");
@@ -48,6 +49,7 @@ public abstract class RealtimeEewEvent {
         longitude = cancelled ? "" : WolfxFields.decimal(data, "Longitude");
         String value = cancelled ? "" : WolfxFields.decimal(data, "Magnitude");
         magnitude = !cancelled && value.isEmpty() ? WolfxFields.decimal(data, "Magunitude") : value;
+        predictedIntensity = cancelled || "fj_eew".equals(feed) ? "" : WolfxFields.text(data, "MaxIntensity");
     }
 
     public abstract NotificationSource notificationSource();

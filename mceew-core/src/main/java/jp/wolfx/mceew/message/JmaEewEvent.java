@@ -15,7 +15,6 @@ public final class JmaEewEvent extends RealtimeEewEvent {
     private final String forecastAreas;
     private final String intensityChange;
     private final String depth;
-    private final String maximumIntensity;
     private final boolean training;
     private final boolean assumption;
     private final boolean finalReport;
@@ -43,7 +42,6 @@ public final class JmaEewEvent extends RealtimeEewEvent {
         intensityChange = description.startsWith("不明") || "ほとんど変化なし".equals(description) || "変化なし".equals(description)
                 ? "" : description;
         depth = isCancelled() ? "" : WolfxFields.decimal(data, "Depth");
-        maximumIntensity = isCancelled() ? "" : WolfxFields.text(data, "MaxIntensity");
         training = WolfxFields.flag(data, "isTraining", false);
         assumption = WolfxFields.flag(data, "isAssumption", false);
         finalReport = WolfxFields.flag(data, "isFinal", false);
@@ -95,7 +93,7 @@ public final class JmaEewEvent extends RealtimeEewEvent {
 
     @Override
     public boolean hasEstimate() {
-        return super.hasEstimate() || !WolfxFields.isUnknown(maximumIntensity)
+        return super.hasEstimate() || !WolfxFields.isUnknown(predictedIntensity)
                 || !warningAreas.isEmpty() || !forecastAreas.isEmpty();
     }
 
@@ -108,7 +106,7 @@ public final class JmaEewEvent extends RealtimeEewEvent {
     }
 
     public String getMaximumIntensity() {
-        return maximumIntensity;
+        return predictedIntensity;
     }
 
     public boolean isTraining() {

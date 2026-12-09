@@ -68,6 +68,7 @@ class BungeeNotificationOrchestrationTest {
                 1,
                 true,
                 new BungeeConfigSnapshot.SourceGates(true, false, true, true, true, true),
+                disabledSichuan.minimumIntensity(),
                 disabledSichuan.timeFormat(),
                 disabledSichuan.notificationDefaults(),
                 disabledSichuan.notificationSources(),

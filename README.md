@@ -7,6 +7,7 @@ standalone server or send alerts across a proxy network.
 
 - Receives JMA, CENC, Sichuan, Fujian, CWA, and Chongqing earthquake warnings
 - Announces earthquake reports from JMA and CENC and lets players look up the latest report
+- Filters automatic notifications by each feed's minimum predicted, observed or reference intensity
 - Sends configurable chat messages, titles and, on supported platforms, sounds
 - Filters alerts by player permission and, on proxies, by backend server or group
 
@@ -30,6 +31,24 @@ sound requires a player on a backend server with a Minecraft Java client running
 1. Put the matching JAR in your server or proxy's `plugins/` directory. **For network-wide alerts, install MCEEW on the proxy only.** A second copy on a backend can send duplicate alerts.
 2. Start the server or proxy to generate `plugins/MCEEW/config.yml` (`plugins/mceew/config.yml` on Velocity).
 3. Edit the file to choose your warning sources and messages, then run `/eew reload`. Run `/eew test alert` to see what your players will receive.
+
+### Minimum intensity
+
+All feeds start unfiltered. For example, these top-level settings on any edition
+start JMA forecast notifications at shindo 5 lower and CENC earthquake report
+notifications at reference intensity VI. Equality qualifies. Apply the change
+with `/eew reload`.
+
+```yaml
+minimum_intensity:
+  jma_eew: "5-"
+  cenc_eqlist: 6
+```
+
+An official JMA warning or an unknown intensity can open an event. Once it
+qualifies, later corrections, downgrades and cancellations can still reach
+players. The configuration guide covers all feed keys, intensity scales and
+special reports. [Minimum intensity settings](docs/CONFIGURATION.md#minimum-intensity)
 
 ## Commands and permissions
 

@@ -6,29 +6,39 @@ import jp.wolfx.mceew.notification.NotificationSource;
 
 /** Per-runtime state survives reconnects. The source and training status namespace each EventID. */
 public final class RealtimeReportTracker {
+    public enum Decision { IGNORED, BELOW_MINIMUM, NOTIFY }
+
     private static final int MAX_EVENTS = 256;
     private final Map<String, EventReports> latest = new LinkedHashMap<>();
 
-    public synchronized boolean accept(WolfxMessageRouter.MessageType source, RealtimeEewEvent event) {
+    public boolean accept(WolfxMessageRouter.MessageType source, RealtimeEewEvent event) {
+        return accept(source, event, MinimumIntensity.NONE) == Decision.NOTIFY;
+    }
+
+    public synchronized Decision accept(WolfxMessageRouter.MessageType source, RealtimeEewEvent event,
+                                        MinimumIntensity minimum) {
         boolean training = event instanceof JmaEewEvent && ((JmaEewEvent) event).isTraining();
         String key = source.name() + "/" + training + "/" + event.trackingId();
         EventReports reports = latest.get(key);
-        if (reports == null) reports = new EventReports();
+        boolean firstSeen = reports == null;
+        if (firstSeen) reports = new EventReports();
         if (!reports.accept(event)) {
-            return false;
+            return Decision.IGNORED;
         }
+        reports.admitted = reports.admitted || minimum.allowsRealtime(source, event, firstSeen);
         latest.remove(key);
         latest.put(key, reports);
         if (latest.size() > MAX_EVENTS) {
             latest.remove(latest.keySet().iterator().next());
         }
-        return true;
+        return reports.admitted ? Decision.NOTIFY : Decision.BELOW_MINIMUM;
     }
 
     private static final class EventReports {
         private RealtimeEewEvent last;
         private RealtimeEewEvent regular;
         private RealtimeEewEvent publicWarning;
+        private boolean admitted;
 
         boolean accept(RealtimeEewEvent event) {
             // JMA numbers public warnings (NCP) independently from forecast bulletins (NCN).

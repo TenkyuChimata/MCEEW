@@ -283,7 +283,7 @@ final class VelocityMceewRuntime implements AutoCloseable {
                 config.cwaEnabled(), config.cencEnabled(), config.chongqingEnabled(),
                 notificationConfig == null
                         ? "yyyy/MM/dd HH:mm:ss"
-                        : notificationConfig.timeFormat());
+                        : notificationConfig.timeFormat(), config.minimumIntensity());
     }
 
     private static final class ConfigGeneration implements AutoCloseable {

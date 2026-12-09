@@ -9,11 +9,13 @@ import java.util.function.Supplier;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
 import jp.wolfx.mceew.message.JmaEewEvent;
+import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
 import jp.wolfx.mceew.notification.NotificationSource;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 /** Publishes complete configuration snapshots to command, WebSocket and scheduler threads. */
@@ -48,10 +50,15 @@ final class BukkitMceewRuntime {
         Settings(FileConfiguration config) {
             timeFormat = Objects.requireNonNull(config.getString("time_format"));
             DateTimeFormatter.ofPattern(timeFormat);
+            Object minimums = config.get(MinimumIntensity.CONFIG_KEY, null);
+            if (minimums instanceof ConfigurationSection) {
+                minimums = ((ConfigurationSection) minimums).getValues(false);
+            }
             policy = new WolfxMessageProcessor.ProcessingPolicy(
                     config.getBoolean("enable_jp"), config.getBoolean("enable_sc"),
                     config.getBoolean("enable_fj"), config.getBoolean("enable_cwa"),
-                    config.getBoolean("enable_cenceew"), config.getBoolean("enable_cq"), timeFormat);
+                    config.getBoolean("enable_cenceew"), config.getBoolean("enable_cq"), timeFormat,
+                    MinimumIntensity.fromConfig(minimums));
             broadcast = config.getBoolean("Action.broadcast");
             title = config.getBoolean("Action.title");
             alert = config.getBoolean("Action.alert");

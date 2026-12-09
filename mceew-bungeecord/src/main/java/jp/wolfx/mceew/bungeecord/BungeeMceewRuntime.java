@@ -294,7 +294,7 @@ final class BungeeMceewRuntime implements AutoCloseable {
         BungeeConfigSnapshot.SourceGates gates = config.sourceGates();
         return new BungeeMessageProcessor.ProcessingPolicy(
                 gates.jma(), gates.sichuan(), gates.fujian(), gates.cwa(), gates.cenc(),
-                gates.chongqing(), config.timeFormat());
+                gates.chongqing(), config.timeFormat(), config.minimumIntensity());
     }
 
     private static final class ConfigGeneration implements AutoCloseable {

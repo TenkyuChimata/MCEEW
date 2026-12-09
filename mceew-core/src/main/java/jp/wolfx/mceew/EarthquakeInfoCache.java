@@ -22,7 +22,7 @@ final class EarthquakeInfoCache {
     private final Slot<CencSnapshot> cenc = new Slot<>();
 
     enum UpdateResult {
-        FIRST_VALUE, UNCHANGED, CHANGED;
+        FIRST_VALUE, UNCHANGED, CHANGED, BELOW_MINIMUM;
 
         boolean shouldNotify(boolean enabled) {
             return this == CHANGED && enabled;
@@ -30,10 +30,10 @@ final class EarthquakeInfoCache {
     }
 
     private static final class Slot<T extends Snapshot> {
-        private final Map<String, T> recentHeads = new LinkedHashMap<>();
+        private final Map<String, Head<T>> recentHeads = new LinkedHashMap<>();
         private volatile T current;
 
-        synchronized UpdateResult update(T next) {
+        synchronized UpdateResult update(T next, boolean meetsMinimum) {
             if (!MD5_PATTERN.matcher(next.md5).matches()) {
                 throw new IllegalArgumentException("Invalid earthquake list md5");
             }
@@ -44,12 +44,22 @@ final class EarthquakeInfoCache {
                 return UpdateResult.UNCHANGED;
             }
 
-            T seen = recentHeads.remove(next.identity());
-            recentHeads.put(next.identity(), next);
+            Head<T> seen = recentHeads.remove(next.identity());
+            UpdateResult result = classify(old, next, seen);
+            boolean admitted = seen != null && seen.admitted;
+            if (result == UpdateResult.CHANGED) {
+                admitted |= meetsMinimum;
+                if (!admitted) result = UpdateResult.BELOW_MINIMUM;
+            }
+            recentHeads.put(next.identity(), new Head<>(next, admitted));
             if (recentHeads.size() > 50) {
                 recentHeads.remove(recentHeads.keySet().iterator().next());
             }
             current = next;
+            return result;
+        }
+
+        private UpdateResult classify(T old, T next, Head<T> seen) {
             if (old == null) return UpdateResult.FIRST_VALUE;
             if (old.md5.equalsIgnoreCase(next.md5)) return UpdateResult.UNCHANGED;
             if (next instanceof JmaSnapshot && !old.identity().equals(next.identity())) {
@@ -60,8 +70,18 @@ final class EarthquakeInfoCache {
                     return UpdateResult.UNCHANGED;
                 }
             }
-            return seen != null && seen.reportValues().equals(next.reportValues())
+            return seen != null && seen.snapshot.reportValues().equals(next.reportValues())
                     ? UpdateResult.UNCHANGED : UpdateResult.CHANGED;
+        }
+    }
+
+    private static final class Head<T extends Snapshot> {
+        final T snapshot;
+        final boolean admitted;
+
+        Head(T snapshot, boolean admitted) {
+            this.snapshot = snapshot;
+            this.admitted = admitted;
         }
     }
 
@@ -74,11 +94,19 @@ final class EarthquakeInfoCache {
     }
 
     UpdateResult updateJma(JmaSnapshot snapshot) {
-        return jma.update(snapshot);
+        return updateJma(snapshot, true);
     }
 
     UpdateResult updateCenc(CencSnapshot snapshot) {
-        return cenc.update(snapshot);
+        return updateCenc(snapshot, true);
+    }
+
+    UpdateResult updateJma(JmaSnapshot snapshot, boolean meetsMinimum) {
+        return jma.update(snapshot, meetsMinimum);
+    }
+
+    UpdateResult updateCenc(CencSnapshot snapshot, boolean meetsMinimum) {
+        return cenc.update(snapshot, meetsMinimum);
     }
 
     String formatJma(String template) {
@@ -103,6 +131,7 @@ final class EarthquakeInfoCache {
         final String latitude;
         final String longitude;
         final String depth;
+        final String intensity;
         final String displayIntensity;
 
         Snapshot(JsonObject data, JsonObject row, String outputFormat, boolean jma) {
@@ -135,8 +164,8 @@ final class EarthquakeInfoCache {
             latitude = WolfxFields.text(row, "latitude");
             longitude = WolfxFields.text(row, "longitude");
             depth = LegacyTextFormatter.depthKilometers(WolfxFields.text(row, "depth"));
-            displayIntensity = jma ? LegacyTextFormatter.shindo(WolfxFields.text(row, "shindo"))
-                    : LegacyTextFormatter.intensity(WolfxFields.text(row, "intensity"));
+            intensity = WolfxFields.text(row, jma ? "shindo" : "intensity");
+            displayIntensity = jma ? LegacyTextFormatter.shindo(intensity) : LegacyTextFormatter.intensity(intensity);
         }
 
         String displayTime(String outputFormat) {

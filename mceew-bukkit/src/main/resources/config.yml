@@ -38,6 +38,21 @@ enable_cenceew: true
 # Enable Chongqing EEW broadcast
 enable_cq: true
 
+# Minimum shaking for automatic chat, console, titles and supported sounds.
+# Set only the feeds you want to filter. Missing or null thresholds allow all levels.
+# Unknown intensity passes. Once an event qualifies, its accepted updates keep passing.
+# JMA and CWA each use 0, 1, 2, 3, 4, 5-, 5+, 6-, 6+, 7 (also 5弱, 5強, 6弱, 6強).
+# Mainland feeds accept whole degrees 1–12. Fractional estimates are compared before rounding.
+minimum_intensity:
+  jma_eew: null      # JMA predicted shindo, e.g. "5-". Official non-training warnings pass.
+  cwa_eew: null      # CWA predicted intensity, e.g. "5強"
+  sc_eew: null       # Sichuan predicted maximum Chinese intensity
+  cq_eew: null       # Chongqing predicted maximum Chinese intensity
+  cenc_eew: null     # CENC predicted maximum Chinese intensity
+  jma_eqlist: null   # JMA observed shindo. Long-period observations of class 3 or 4 also pass.
+  cenc_eqlist: null  # CENC reference maximum Chinese intensity
+# Fujian reports magnitude only. /eew test and /eew info work at every threshold.
+
 # Date-time format
 time_format: "yyyy-MM-dd HH:mm:ss"
 

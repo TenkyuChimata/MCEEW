@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import jp.wolfx.mceew.format.PreviousMessageDefaults;
+import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.notification.NotificationSource;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -134,10 +135,17 @@ final class BungeeConfigLoader {
         ParsedTargets targets = parseTargets(root);
         ParsedNotifications notifications = parseNotifications(root, bundled);
         Map<String, BungeeConfigSnapshot.ServerSettings> servers = parseServers(root);
+        MinimumIntensity minimumIntensity;
+        try {
+            minimumIntensity = MinimumIntensity.fromConfig(root.get(MinimumIntensity.CONFIG_KEY));
+        } catch (IllegalArgumentException error) {
+            throw new BungeeConfigException(error.getMessage(), error);
+        }
         return new BungeeConfigSnapshot(
                 version,
                 runtimeEnabled,
                 gates,
+                minimumIntensity,
                 notifications.timeFormat,
                 notifications.defaults,
                 notifications.sources,

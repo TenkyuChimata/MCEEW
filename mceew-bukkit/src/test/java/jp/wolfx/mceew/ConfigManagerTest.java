@@ -200,6 +200,8 @@ class ConfigManagerTest {
         writeConfig(context.configPath, config -> {
             config.set("custom-user-key", "hello");
             config.set("SomePluginExtension.foo", "bar");
+            config.set("minimum_intensity.sc_eew", 6);
+            config.set("minimum_intensity.jma_eew", "5弱");
             config.set("Message.Alert.title", "CUSTOM TITLE");
             config.set("enable_cq", null);
         });
@@ -209,6 +211,8 @@ class ConfigManagerTest {
 
         assertEquals("hello", repaired.getString("custom-user-key"));
         assertEquals("bar", repaired.getString("SomePluginExtension.foo"));
+        assertEquals(6, repaired.get("minimum_intensity.sc_eew"));
+        assertEquals("5弱", repaired.get("minimum_intensity.jma_eew"));
         assertEquals("CUSTOM TITLE", repaired.getString("Message.Alert.title"));
     }
 
@@ -298,8 +302,7 @@ class ConfigManagerTest {
     void repeatedPreparationOfValidConfigPerformsNoWritesOrBackups() throws Exception {
         FaultFileAccess files = new FaultFileAccess();
         TestContext context = context(files);
-        writeConfig(context.configPath, config -> {
-        });
+        writeConfig(context.configPath, config -> config.set("minimum_intensity", null));
 
         assertEquals(ConfigManager.Outcome.UNCHANGED,
                 context.manager.prepareConfig().outcome());

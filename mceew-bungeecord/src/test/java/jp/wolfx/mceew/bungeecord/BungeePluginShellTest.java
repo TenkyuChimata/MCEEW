@@ -1,6 +1,7 @@
 package jp.wolfx.mceew.bungeecord;
 
 import static jp.wolfx.mceew.testing.WolfxFixtures.fixture;
+import static jp.wolfx.mceew.testing.WolfxFixtures.currentReport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -8,7 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.net.http.WebSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -38,6 +41,46 @@ class BungeePluginShellTest {
         assertEquals(BungeeCommandService.TestOutcome.UNAVAILABLE,
                 harness.shell.dispatchTest("forecast"));
         assertEquals(0, harness.backend.tasks.size());
+    }
+
+    @Test
+    void cwaThresholdAndAdmittedCancellationSurviveReconnectAndKeepPlayerSuppression() throws Exception {
+        write(config(true, "all") + "minimum_intensity: {cwa_eew: '6+'}\n");
+        Harness harness = harness();
+        BungeeNotificationTestSupport.FakePlayer player = harness.platform.addPlayer("player", "lobby");
+        BungeeNotificationTestSupport.FakePlayer muted = harness.platform.addPlayer("muted", "lobby");
+        muted.permission("mceew.suppress.cwa", true);
+        harness.shell.initialize();
+        JsonObject report = currentReport("cwa_eew");
+        report.addProperty("ID", 100);
+        harness.connector.attempt(0).message(report.toString()); // 6 lower
+        BungeeNotificationTestSupport.runAll(harness.backend);
+        assertTrue(harness.platform.consoleMessages().isEmpty());
+        assertTrue(player.chats().isEmpty());
+        assertTrue(player.titles().isEmpty());
+        report.addProperty("ReportNum", 3);
+        report.addProperty("MaxIntensity", "6強");
+        harness.connector.attempt(0).message(report.toString());
+        BungeeNotificationTestSupport.runAll(harness.backend);
+        assertEquals(1, player.chats().size());
+
+        harness.connector.attempt(0).closeFromPeer(WebSocket.NORMAL_CLOSURE, "peer restart");
+        runLast(harness.backend);
+        harness.connector.attempt(1).message(report.toString());
+        report.addProperty("ReportNum", 4);
+        report.addProperty("MaxIntensity", 1);
+        harness.connector.attempt(1).message(report.toString());
+        report.addProperty("isCancel", true);
+        report.remove("ReportNum");
+        report.remove("MaxIntensity");
+        harness.connector.attempt(1).message(report.toString());
+        BungeeNotificationTestSupport.runAll(harness.backend);
+        assertEquals(3, player.chats().size());
+        assertTrue(player.chats().get(2).contains("取消"));
+        assertEquals(3, player.titles().size());
+        assertEquals(3, harness.platform.consoleMessages().size());
+        assertTrue(muted.chats().isEmpty());
+        assertTrue(muted.titles().isEmpty());
     }
 
     @Test
