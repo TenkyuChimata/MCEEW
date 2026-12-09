@@ -13,7 +13,7 @@
 
     <properties>
         <revision>2.10.0</revision>
-        <plexus-utils3.version>3.7.0</plexus-utils3.version>
+        <plexus-utils3.version>4.3.0</plexus-utils3.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
