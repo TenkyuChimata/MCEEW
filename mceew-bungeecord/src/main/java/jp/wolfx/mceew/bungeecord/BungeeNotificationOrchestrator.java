@@ -2,7 +2,7 @@ package jp.wolfx.mceew.bungeecord;
 
 import java.util.Objects;
 import jp.wolfx.mceew.BungeeMessageProcessor;
-import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
+import jp.wolfx.mceew.notification.EewExample;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.notification.NotificationIntent;
@@ -13,11 +13,6 @@ import jp.wolfx.mceew.notification.NotificationSource;
 
 /** Converts eligible processing results into deferred, Bungee-delivered core intents. */
 final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
-    private static final String JMA_TIME_PATTERN = "yyyy/MM/dd HH:mm:ss";
-    private static final String CHINA_TIME_PATTERN = "yyyy-MM-dd HH:mm:ss";
-    private static final String TEST_WARNING =
-            "§eWarning: This is an Earthquake Early Warning test.";
-
     private final BungeeConfigSnapshot config;
     private final BungeeNotificationDispatcher dispatcher;
 
@@ -47,117 +42,17 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
             JmaBulletin example = JmaBulletin.test(source);
             return dispatcher.dispatch(bulletin(example));
         }
-        BungeeNotificationEvent event;
-        switch (sourceKey) {
-            case "forecast":
-                event = testJma(
-                        NotificationSource.JMA_FORECAST,
-                        "予報", "2024/02/29 18:36:36", "2024/02/29 18:35:38",
-                        "6", "35.4", "140.6", "千葉県東方沖", "4.7", "10km",
-                        LegacyTextFormatter.shindo("3"), "");
-                break;
-            case "alert":
-                event = testJma(
-                        NotificationSource.JMA_ALERT,
-                        "警報", "2024/01/01 16:14:18", "2024/01/01 16:10:08",
-                        "46", "37.6", "137.2", "能登半島沖", "7.4", "10km",
-                        LegacyTextFormatter.shindo("7"), "最終報");
-                break;
-            case "sc":
-                event = testRegional(
-                        NotificationSource.SICHUAN_EEW,
-                        "2024-02-28 21:23:37", "2024-02-28 21:23:30", "1",
-                        "29.3", "102.82", "四川雅安市汉源县", "3.3", "10km",
-                        LegacyTextFormatter.intensity("5"));
-                break;
-            case "fj":
-                event = testFujian();
-                break;
-            case "cwa":
-                event = testRegional(
-                        NotificationSource.CWA_EEW,
-                        "2024-04-03 07:58:27", "2024-04-03 07:58:10", "2",
-                        "23.89", "121.56", "花蓮縣壽豐鄉", "6.8", "20km",
-                        LegacyTextFormatter.shindo("6弱"));
-                break;
-            case "cenc":
-                event = testRegional(
-                        NotificationSource.CENC_EEW,
-                        "2025-09-12 05:50:58", "2025-09-12 05:50:58", "1",
-                        "33.002", "102.89", "四川阿坝州红原县", "4.4", "5km",
-                        LegacyTextFormatter.intensity("6"));
-                break;
-            case "cq":
-                event = testRegional(
-                        NotificationSource.CHONGQING_EEW,
-                        "2026-08-07 13:08:30", "2026-08-07 13:08:30", "1",
-                        "28.517", "104.673", "四川宜宾市高县", "4.8", "4km",
-                        LegacyTextFormatter.intensity("7"));
-                break;
-            default:
-                throw new IllegalArgumentException("Unknown test source: " + sourceKey);
-        }
-        return dispatcher.dispatchTest(event, TEST_WARNING);
+        EewExample example = EewExample.forCommand(sourceKey);
+        if (example == null) throw new IllegalArgumentException("Unknown test source: " + sourceKey);
+        BungeeNotificationEvent event = deferred(example.source(), channels -> example.notice(
+                config.timeFormat(), profile(example.source()), channels.broadcast(), channels.title(), false));
+        return dispatcher.dispatchTest(event, EewExample.WARNING);
     }
 
     private BungeeNotificationEvent bulletin(JmaBulletin notice) {
         NotificationSource source = notice.source();
         return deferred(source, channels -> NotificationIntentFactory.fromBulletin(
                 notice, profile(source), channels.broadcast(), channels.title(), false));
-    }
-
-    private BungeeNotificationEvent testJma(
-            NotificationSource source,
-            String flag,
-            String reportTime,
-            String rawOriginTime,
-            String reportNumber,
-            String latitude,
-            String longitude,
-            String region,
-            String magnitude,
-            String depth,
-            String shindo,
-            String reportType
-    ) {
-        NotificationProfile alert = profile(NotificationSource.JMA_ALERT);
-        NotificationProfile forecast = profile(NotificationSource.JMA_FORECAST);
-        String originTime = formatTime(JMA_TIME_PATTERN, "Asia/Tokyo", rawOriginTime);
-        return deferred(source, channels -> NotificationIntentFactory.jma(
-                flag, reportTime, originTime, reportNumber, latitude, longitude,
-                region, magnitude, depth, shindo, reportType,
-                channels.broadcast(), channels.title(), false, alert, forecast));
-    }
-
-    private BungeeNotificationEvent testRegional(
-            NotificationSource source,
-            String reportTime,
-            String rawOriginTime,
-            String reportNumber,
-            String latitude,
-            String longitude,
-            String region,
-            String magnitude,
-            String depth,
-            String intensity
-    ) {
-        NotificationProfile profile = profile(source);
-        String originTime = formatTime(CHINA_TIME_PATTERN, EarthquakeTimeFormatter.sourceZone(source).getId(), rawOriginTime);
-        return deferred(source, channels -> NotificationIntentFactory.regional(
-                source, reportTime, originTime, reportNumber, latitude, longitude,
-                region, magnitude, depth, intensity,
-                channels.broadcast(), channels.title(), false, profile));
-    }
-
-    private BungeeNotificationEvent testFujian() {
-        NotificationProfile profile = profile(NotificationSource.FUJIAN_EEW);
-        String originTime = formatTime(
-                CHINA_TIME_PATTERN, "Asia/Shanghai", "2024-02-29 13:26:28");
-        return deferred(NotificationSource.FUJIAN_EEW,
-                channels -> NotificationIntentFactory.fujian(
-                        "2024-02-29 13:27:40", originTime, "4", "23.47", "120.26",
-                        "台湾嘉义县", "4.4", LegacyTextFormatter.finalReportType(true),
-                        channels.broadcast(), channels.title(), false, profile));
     }
 
     private BungeeNotificationEvent realtime(RealtimeEewEvent event) {
@@ -188,12 +83,6 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
                 0.0);
     }
 
-    private String formatTime(String inputPattern, String timezone, String value) {
-        return EarthquakeTimeFormatter.format(
-                inputPattern, config.timeFormat(), timezone, value);
-    }
-
-
     private static BungeeNotificationEvent deferred(
             NotificationSource source,
             IntentBuilder builder
@@ -205,7 +94,7 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
             }
 
             @Override
-            public NotificationIntent build(BungeeChannelPolicy channels) {
+            public NotificationIntent build(BungeeConfigSnapshot.ChannelPolicy channels) {
                 return builder.build(channels);
             }
         };
@@ -222,6 +111,6 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
 
     @FunctionalInterface
     private interface IntentBuilder {
-        NotificationIntent build(BungeeChannelPolicy channels);
+        NotificationIntent build(BungeeConfigSnapshot.ChannelPolicy channels);
     }
 }

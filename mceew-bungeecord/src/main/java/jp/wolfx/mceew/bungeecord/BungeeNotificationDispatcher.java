@@ -2,10 +2,7 @@ package jp.wolfx.mceew.bungeecord;
 
 import java.util.Collection;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
+import jp.wolfx.mceew.notification.OrderedNotificationQueue;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import jp.wolfx.mceew.notification.NotificationIntent;
@@ -13,12 +10,10 @@ import jp.wolfx.mceew.notification.NotificationIntent;
 /** Schedules and isolates Bungee player/console delivery for core notification intents. */
 final class BungeeNotificationDispatcher implements AutoCloseable {
     private final BungeeNotificationPlatform platform;
-    private final BungeeDelayScheduler scheduler;
+    private final OrderedNotificationQueue deliveries;
     private final BungeeConfigSnapshot config;
     private final Logger logger;
     private final BungeeTargetResolver targetResolver;
-    private final Set<PendingDelivery> pendingDeliveries = ConcurrentHashMap.newKeySet();
-    private final AtomicBoolean closed = new AtomicBoolean();
 
     BungeeNotificationDispatcher(
             BungeeNotificationPlatform platform,
@@ -27,54 +22,25 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
             Logger logger
     ) {
         this.platform = Objects.requireNonNull(platform, "platform");
-        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.deliveries = new OrderedNotificationQueue(scheduler, (message, error) -> logger.log(Level.WARNING, message, error));
         this.config = Objects.requireNonNull(config, "config");
         this.logger = Objects.requireNonNull(logger, "logger");
         targetResolver = new BungeeTargetResolver(platform, config, logger);
     }
 
     boolean dispatch(BungeeNotificationEvent event) {
-        Objects.requireNonNull(event, "event");
-        return schedule(() -> deliverIfActive(event));
+        return deliveries.submit(() -> deliverIfActive(event));
     }
 
     boolean dispatchTest(BungeeNotificationEvent event, String warning) {
-        Objects.requireNonNull(event, "event");
-        Objects.requireNonNull(warning, "warning");
-        return schedule(() -> {
-            if (closed.get()) {
-                return;
-            }
+        return deliveries.submit(() -> {
             deliverIfActive(event);
             deliverTestWarning(warning);
         });
     }
 
-    private boolean schedule(Runnable delivery) {
-        if (closed.get()) {
-            return false;
-        }
-        PendingDelivery pending = new PendingDelivery(delivery);
-        pendingDeliveries.add(pending);
-        if (closed.get()) {
-            pending.cancel();
-            return false;
-        }
-        try {
-            pending.attach(scheduler.schedule(pending::run, 0L, TimeUnit.NANOSECONDS));
-            return true;
-        } catch (RuntimeException error) {
-            pending.cancel();
-            if (!closed.get()) {
-                logger.log(Level.WARNING,
-                        "MCEEW BungeeCord could not schedule notification delivery.", error);
-            }
-            return false;
-        }
-    }
-
     private void deliverIfActive(BungeeNotificationEvent event) {
-        if (closed.get()) {
+        if (deliveries.isClosed()) {
             return;
         }
         deliverConsole(event);
@@ -90,7 +56,7 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
             return;
         }
         for (BungeeTargetResolver.Recipient recipient : recipients) {
-            if (closed.get()) {
+            if (deliveries.isClosed()) {
                 return;
             }
             try {
@@ -107,9 +73,8 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
 
     private void deliverConsole(BungeeNotificationEvent event) {
         try {
-            NotificationIntent intent = event.build(
-                    channelPolicy(config.proxyChannels(event.source())));
-            if (intent != null && intent.isConsoleDelivery() && intent.getChat() != null) {
+            NotificationIntent intent = event.build(config.proxyChannels(event.source()));
+            if (intent != null && intent.isConsoleDelivery()) {
                 platform.sendConsole(intent.getChat().render());
             }
         } catch (RuntimeException error) {
@@ -131,8 +96,8 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
             return;
         }
 
-        NotificationIntent intent = event.build(channelPolicy(
-                config.playerChannels(event.source(), recipient.backendName())));
+        NotificationIntent intent = event.build(
+                config.playerChannels(event.source(), recipient.backendName()));
         if (intent == null) {
             return;
         }
@@ -150,7 +115,7 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
     }
 
     private void deliverTestWarning(String warning) {
-        if (closed.get()) {
+        if (deliveries.isClosed()) {
             return;
         }
         try {
@@ -170,7 +135,7 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
             return;
         }
         for (BungeeNotificationPlatform.Player player : players) {
-            if (closed.get()) {
+            if (deliveries.isClosed()) {
                 return;
             }
             try {
@@ -201,12 +166,6 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
         }
     }
 
-    private static BungeeChannelPolicy channelPolicy(
-            BungeeConfigSnapshot.ChannelPolicy policy
-    ) {
-        return new BungeeChannelPolicy(policy.broadcast(), policy.title());
-    }
-
     private static String playerIdentifier(BungeeNotificationPlatform.Player player) {
         try {
             return String.valueOf(player.uniqueId());
@@ -217,57 +176,10 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
 
     @Override
     public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        for (PendingDelivery pending : pendingDeliveries.toArray(new PendingDelivery[0])) {
-            pending.cancel();
-        }
+        deliveries.close();
     }
 
     boolean isClosed() {
-        return closed.get();
-    }
-
-    int pendingDeliveryCount() {
-        return pendingDeliveries.size();
-    }
-
-    private final class PendingDelivery {
-        private final Runnable delivery;
-        private final AtomicBoolean complete = new AtomicBoolean();
-        private volatile jp.wolfx.mceew.websocket.WebSocketConnectionManager.ScheduledAction action;
-
-        private PendingDelivery(Runnable delivery) {
-            this.delivery = delivery;
-        }
-
-        private void attach(
-                jp.wolfx.mceew.websocket.WebSocketConnectionManager.ScheduledAction action
-        ) {
-            this.action = Objects.requireNonNull(action, "action");
-            if (complete.get()) {
-                action.cancel();
-            }
-        }
-
-        private void run() {
-            if (!complete.compareAndSet(false, true)) {
-                return;
-            }
-            pendingDeliveries.remove(this);
-            delivery.run();
-        }
-
-        private void cancel() {
-            if (!complete.compareAndSet(false, true)) {
-                return;
-            }
-            pendingDeliveries.remove(this);
-            jp.wolfx.mceew.websocket.WebSocketConnectionManager.ScheduledAction scheduled = action;
-            if (scheduled != null) {
-                scheduled.cancel();
-            }
-        }
+        return deliveries.isClosed();
     }
 }

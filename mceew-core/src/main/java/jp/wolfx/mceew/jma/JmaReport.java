@@ -36,6 +36,10 @@ final class JmaReport {
                 ? null : report;
     }
 
+    boolean issuedAfter(Instant now) {
+        return time != null && time.isAfter(now) || issuedAt != null && issuedAt.isAfter(now);
+    }
+
     /** At equal publication times use transmission time, then explicit revision status.
      * Opaque IDs have no ordering. An ambiguous tie cannot supersede an accepted bulletin. */
     boolean newerThan(JmaReport old) {

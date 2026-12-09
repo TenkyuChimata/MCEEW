@@ -16,6 +16,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.Hashtable;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
 
 public final class MCEEW extends JavaPlugin {
     private static final HttpClient client = HttpClient.newHttpClient();
@@ -23,10 +24,9 @@ public final class MCEEW extends JavaPlugin {
     private String version;
     private PlatformScheduler platformScheduler;
     private WebSocketConnectionManager webSocketManager;
-    private ConfigManager configManager;
+    private Metrics metrics;
     private final EarthquakeInfoCache earthquakeInfoCache = new EarthquakeInfoCache();
     private BukkitMceewRuntime runtime;
-    private BukkitConfigurationReloader configurationReloader;
     private BukkitMceewCommand commandHandler;
 
     @Override
@@ -36,7 +36,7 @@ public final class MCEEW extends JavaPlugin {
         BukkitNotificationDispatcher notificationDispatcher =
                 new BukkitNotificationDispatcher(platformScheduler, getLogger());
         runtime = new BukkitMceewRuntime(earthquakeInfoCache, notificationDispatcher);
-        configManager = ConfigManager.forPlugin(this);
+        ConfigManager configManager = ConfigManager.forPlugin(this);
         WebSocketConnectionManager.DelayScheduler delays = (task, delay, unit) ->
                 platformScheduler.runAsyncDelayed(task, delay, unit)::cancel;
         runtime.monitorTsunamiDeadlines(delays);
@@ -50,7 +50,7 @@ public final class MCEEW extends JavaPlugin {
                 5,
                 TimeUnit.SECONDS
         );
-        configurationReloader = new BukkitConfigurationReloader(
+        BukkitConfigurationReloader configurationReloader = new BukkitConfigurationReloader(
                 configManager::prepareConfig,
                 this::reloadConfig,
                 () -> runtime.applyConfiguration(getConfig()),
@@ -65,13 +65,16 @@ public final class MCEEW extends JavaPlugin {
                 : "Using Bukkit API for scheduler.");
         webSocketManager.start();
         platformScheduler.runAsync(this::updater);
-        new Metrics(this, 17261);
+        try {
+            metrics = new Metrics(this, 17261);
+        } catch (RuntimeException error) {
+            getLogger().log(Level.WARNING, "Unable to initialize bStats metrics.", error);
+        }
     }
 
     private String fetchVersionFromDnsTxt() throws Exception {
         Hashtable<String, String> env = new Hashtable<>();
         env.put("java.naming.factory.initial", "com.sun.jndi.dns.DnsContextFactory");
-        // 也可以指定 resolver，例如 Cloudflare：env.put("java.naming.provider.url", "dns://1.1.1.1");
         DirContext ctx = new InitialDirContext(env);
 
         Attributes attrs;
@@ -83,26 +86,20 @@ public final class MCEEW extends JavaPlugin {
         Attribute txt = attrs.get("TXT");
         if (txt == null || txt.size() == 0) return null;
 
-        // 一个域名可能有多条 TXT，这里遍历找包含 version= 的那条
         for (int i = 0; i < txt.size(); i++) {
             String record = String.valueOf(txt.get(i));
 
-            // JNDI 返回的 TXT 可能自带引号，先去掉
             record = record.replace("\"", "").trim();
 
-            // 允许记录里包含多个键值，例如: foo=bar version=1.2.3
-            // 但你目前是单值：version=1.2.3
             int idx = record.indexOf("version=");
             if (idx >= 0) {
                 String v = record.substring(idx + "version=".length()).trim();
 
-                // 如果后面还有空格/分号之类，切掉
                 int cut = v.indexOf(' ');
                 if (cut > 0) v = v.substring(0, cut);
                 cut = v.indexOf(';');
                 if (cut > 0) v = v.substring(0, cut);
 
-                // 只保留数字和点（防御性）
                 v = v.replaceAll("[^0-9.]", "");
                 return v;
             }
@@ -127,7 +124,6 @@ public final class MCEEW extends JavaPlugin {
         if (v == null) return new int[]{0, 0, 0};
         v = v.trim();
 
-        // 防御：只留 x.y.z 数字点
         v = v.replaceAll("[^0-9.]", "");
         if (v.isEmpty()) return new int[]{0, 0, 0};
 
@@ -145,16 +141,13 @@ public final class MCEEW extends JavaPlugin {
 
     private void updater() {
         try {
-            // 1) 从 DNS TXT 读取版本号（格式：version=x.x.x）
-            String apiVersion = fetchVersionFromDnsTxt(); // 例如 "2.6.2"
+            String apiVersion = fetchVersionFromDnsTxt();
             if (apiVersion == null || apiVersion.isBlank()) {
                 throw new IOException("Empty version from DNS TXT");
             }
 
-            // 2) 本地版本号清洗（去掉 -bxxx 之类后缀）
             String localVersion = version.replaceAll("-b.*", "");
 
-            // 3) 版本比较（语义化比较，避免 2.10.0 vs 2.6.9 这种出错）
             int cmp = compareSemver(apiVersion, localVersion);
 
             if (cmp > 0) {
@@ -183,6 +176,10 @@ public final class MCEEW extends JavaPlugin {
         }
         if (platformScheduler != null) {
             platformScheduler.cancelTasks();
+        }
+        if (metrics != null) {
+            metrics.shutdown();
+            metrics = null;
         }
     }
 }

@@ -1,7 +1,5 @@
 package jp.wolfx.mceew;
 
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
 import java.util.Objects;
@@ -11,6 +9,7 @@ import jp.wolfx.mceew.format.LegacyTextFormatter;
 import jp.wolfx.mceew.message.JmaEewEvent;
 import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
+import jp.wolfx.mceew.notification.EewExample;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
@@ -33,7 +32,7 @@ final class BukkitMceewRuntime {
         notificationDispatcher = Objects.requireNonNull(dispatcher);
     }
 
-    void applyConfiguration(FileConfiguration configuration) {
+    synchronized void applyConfiguration(FileConfiguration configuration) {
         settings = new Settings(configuration);
         // Bukkit reconnects after reload. The next verified snapshot announces any newly enabled alert.
         if (!settings.policy.bulletinEnabled(NotificationSource.JMA_TSUNAMI)) {
@@ -145,7 +144,7 @@ final class BukkitMceewRuntime {
         });
     }
 
-    void handleWebSocketMessage(String message) {
+    synchronized void handleWebSocketMessage(String message) {
         Settings current = settings;
         WolfxMessageProcessor.ProcessingResult result = processor.process(message, current.policy);
         if (result.outcome() == WolfxMessageProcessor.Outcome.JMA_BULLETINS) {
@@ -172,97 +171,18 @@ final class BukkitMceewRuntime {
         }
     }
 
-    void eewTest(int flag) {
-        if (flag == 1) {
-            String flags = "警報";
-            String originTimeStr = "2024/01/01 16:10:08";
-            String reportTime = "2024/01/01 16:14:18";
-            String num = "46";
-            String lat = "37.6";
-            String lon = "137.2";
-            String region = "能登半島沖";
-            String mag = "7.4";
-            String depth = "10km";
-            String shindo = "7";
-            String type = "最終報";
-            String originTime = getDate("yyyy/MM/dd HH:mm:ss", settings.timeFormat, "Asia/Tokyo", originTimeStr);
-            jmaEewAction(flags, reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo), type);
-        } else if (flag == 2) {
-            String originTimeStr = "2024-02-28 21:23:30";
-            String reportTime = "2024-02-28 21:23:37";
-            String num = "1";
-            String lat = "29.3";
-            String lon = "102.82";
-            String region = "四川雅安市汉源县";
-            String mag = "3.3";
-            String depth = "10km";
-            String intensity = "5";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
-            testRegional(NotificationSource.SICHUAN_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
-        } else if (flag == 3) {
-            String originTimeStr = "2024-02-29 13:26:28";
-            String reportTime = "2024-02-29 13:27:40";
-            String num = "4";
-            String lat = "23.47";
-            String lon = "120.26";
-            String region = "台湾嘉义县";
-            String mag = "4.4";
-            String type = LegacyTextFormatter.finalReportType(true);
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
-            fjEewAction(reportTime, originTime, num, lat, lon, region, mag, type);
-        } else if (flag == 4) {
-            String originTimeStr = "2024-04-03 07:58:10";
-            String reportTime = "2024-04-03 07:58:27";
-            String num = "2";
-            String lat = "23.89";
-            String lon = "121.56";
-            String region = "花蓮縣壽豐鄉";
-            String mag = "6.8";
-            String depth = "20km";
-            String shindo = "6弱";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Taipei", originTimeStr);
-            testRegional(NotificationSource.CWA_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo));
-        } else if (flag == 5) {
-            String originTimeStr = "2025-09-12 05:50:58";
-            String reportTime = "2025-09-12 05:50:58";
-            String num = "1";
-            String lat = "33.002";
-            String lon = "102.89";
-            String region = "四川阿坝州红原县";
-            String mag = "4.4";
-            String depth = "5km";
-            String intensity = "6";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
-            testRegional(NotificationSource.CENC_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
-        } else if (flag == 6) {
-            String originTimeStr = "2026-08-07 13:08:30";
-            String reportTime = "2026-08-07 13:08:30";
-            String num = "1";
-            String lat = "28.517";
-            String lon = "104.673";
-            String region = "四川宜宾市高县";
-            String mag = "4.8";
-            String depth = "4km";
-            String intensity = "7";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
-            testRegional(NotificationSource.CHONGQING_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
+    void eewTest(EewExample example) {
+        Supplier<NotificationIntent> notice = () -> {
+            Settings current = settings;
+            return example.notice(current.timeFormat, current.profiles.get(example.source()),
+                    current.broadcast, current.title, current.alert);
+        };
+        if (example.isJma()) {
+            notificationDispatcher.deliverJma(notice);
         } else {
-            String flags = "予報";
-            String originTimeStr = "2024/02/29 18:35:38";
-            String reportTime = "2024/02/29 18:36:36";
-            String num = "6";
-            String lat = "35.4";
-            String lon = "140.6";
-            String region = "千葉県東方沖";
-            String mag = "4.7";
-            String depth = "10km";
-            String shindo = "3";
-            String type = "";
-            String originTime = getDate("yyyy/MM/dd HH:mm:ss", settings.timeFormat, "Asia/Tokyo", originTimeStr);
-            jmaEewAction(flags, reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo), type);
+            notificationDispatcher.deliverRegional(example.source(), notice);
         }
-        notificationDispatcher.deliverTestWarning(
-                "§eWarning: This is an Earthquake Early Warning test.");
+        notificationDispatcher.deliverTestWarning(EewExample.WARNING);
     }
 
     String earthquakeInfo(boolean cenc) {
@@ -274,54 +194,5 @@ final class BukkitMceewRuntime {
 
     EarthquakeInfoCache earthquakeInfoCache() {
         return earthquakeInfoCache;
-    }
-
-    boolean isFresh(
-            String reportTimeStr, String pattern, ZoneId zone, ZonedDateTime now) {
-        return EarthquakeTimeFormatter.isFresh(reportTimeStr, pattern, zone, now);
-    }
-
-    String getShindoColor(String shindo) {
-        return LegacyTextFormatter.shindo(shindo);
-    }
-
-    String getIntensityColor(String intensity) {
-        return LegacyTextFormatter.intensity(intensity);
-    }
-
-    private String getDate(String pattern, String targetFormat, String timezone, String originTime) {
-        return EarthquakeTimeFormatter.format(pattern, targetFormat, timezone, originTime);
-    }
-
-    private void jmaEewAction(String flag, String reportTime, String originTime, String num, String lat, String lon, String region, String mag, String depth, String shindo, String type) {
-        notificationDispatcher.deliverJma(() -> {
-            Settings current = settings;
-            return NotificationIntentFactory.jma(
-                flag, reportTime, originTime, num, lat, lon, region, mag, depth, shindo, type,
-                current.broadcast, current.title, current.alert,
-                current.profiles.get(NotificationSource.JMA_ALERT),
-                current.profiles.get(NotificationSource.JMA_FORECAST));
-        });
-    }
-
-    private void fjEewAction(String reportTime, String originTime, String num, String lat, String lon, String region, String mag, String type) {
-        notificationDispatcher.deliverRegional(NotificationSource.FUJIAN_EEW, () -> {
-            Settings current = settings;
-            return NotificationIntentFactory.fujian(
-                reportTime, originTime, num, lat, lon, region, mag, type,
-                current.broadcast, current.title, current.alert,
-                current.profiles.get(NotificationSource.FUJIAN_EEW));
-        });
-    }
-
-    private void testRegional(NotificationSource source, String reportTime, String originTime,
-                              String num, String lat, String lon, String region, String mag,
-                              String depth, String intensity) {
-        notificationDispatcher.deliverRegional(source, () -> {
-            Settings current = settings;
-            return NotificationIntentFactory.regional(
-                    source, reportTime, originTime, num, lat, lon, region, mag, depth, intensity,
-                    current.broadcast, current.title, current.alert, current.profiles.get(source));
-        });
     }
 }

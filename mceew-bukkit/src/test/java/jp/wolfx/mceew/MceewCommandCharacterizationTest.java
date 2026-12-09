@@ -181,6 +181,11 @@ class MceewCommandCharacterizationTest {
                     harness.console.get(1), entry.getKey());
             assertEquals("§eWarning: This is an Earthquake Early Warning test.",
                     harness.player.chat.get(1), entry.getKey());
+            String marker = entry.getKey().equals("cwa") ? "【測試】"
+                    : entry.getKey().equals("alert") || entry.getKey().equals("forecast") ? "【テスト】" : "【测试】";
+            assertTrue(harness.player.chat.get(0).contains(marker), entry.getKey());
+            assertTrue(harness.player.titles.get(0).title.contains(marker), entry.getKey());
+            assertTrue(harness.player.titles.get(0).subtitle.contains(marker), entry.getKey());
             assertEquals(1, harness.player.titles.size(), entry.getKey());
             assertEquals(1, harness.player.sounds.size(), entry.getKey());
             assertTrue(harness.player.queriedPermissions.contains(entry.getValue()),
@@ -198,7 +203,7 @@ class MceewCommandCharacterizationTest {
                 "§a[MCEEW] §3/eew test forecast§a - Send JMA forecast EEW test.",
                 "§a[MCEEW] §3/eew test alert§a - Send JMA alert EEW test.",
                 "§a[MCEEW] §3/eew test sc§a - Send Sichuan EEW test.",
-                "§a[MCEEW] §3/eew test fj§a - Send Taiwan/Fujian EEW test.",
+                "§a[MCEEW] §3/eew test fj§a - Send Fujian EEW test.",
                 "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.",
                 "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.",
                 "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.",
@@ -311,7 +316,7 @@ class MceewCommandCharacterizationTest {
                 MceewCharacterizationSupport.sender(true, messages), "reload"));
 
         assertEquals(List.of(
-                "§c[MCEEW] Configuration reload failed; the existing file was left unchanged."),
+                "§c[MCEEW] Configuration reload failed. Check the server log for details."),
                 messages);
         harness.routeFresh("sc_eew");
         assertFalse(harness.console.isEmpty());

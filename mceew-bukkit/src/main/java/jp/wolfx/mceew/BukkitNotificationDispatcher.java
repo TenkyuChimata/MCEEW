@@ -6,6 +6,8 @@ import jp.wolfx.mceew.scheduler.PlatformScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -21,6 +23,7 @@ final class BukkitNotificationDispatcher {
 
     private final PlatformScheduler platformScheduler;
     private final Logger logger;
+    private final Map<NotificationSource, String> invalidSoundKeys = new ConcurrentHashMap<>();
     private final Consumer<String> consoleSender;
 
     BukkitNotificationDispatcher(PlatformScheduler platformScheduler, Logger logger) {
@@ -53,7 +56,7 @@ final class BukkitNotificationDispatcher {
             }
             if (intent.getSound() != null
                     && canReceive(player, intent.getPermissionNode())) {
-                playSound(player, intent.getSound());
+                playSound(player, intent.getSource(), intent.getSound());
             }
         });
     }
@@ -86,7 +89,7 @@ final class BukkitNotificationDispatcher {
                     sendTitle(player, intent.getTitle());
                 }
                 if (intent.getSound() != null) {
-                    playSound(player, intent.getSound());
+                    playSound(player, intent.getSource(), intent.getSound());
                 }
             }
         });
@@ -130,10 +133,10 @@ final class BukkitNotificationDispatcher {
         );
     }
 
-    private void playSound(Player player, NotificationIntent.SoundNotice sound) {
+    private void playSound(Player player, NotificationSource source, NotificationIntent.SoundNotice sound) {
         String soundKey = sound.getKey();
         if (soundKey == null || !SOUND_KEY_PATTERN.matcher(soundKey).matches()) {
-            logger.warning("Unknown sound type: " + soundKey);
+            warnInvalidSound(source, soundKey);
             return;
         }
         try {
@@ -144,7 +147,14 @@ final class BukkitNotificationDispatcher {
                     (float) sound.getPitch()
             );
         } catch (IllegalArgumentException exception) {
-            logger.warning("Unknown sound type: " + soundKey);
+            warnInvalidSound(source, soundKey);
+        }
+    }
+
+    private void warnInvalidSound(NotificationSource source, String key) {
+        String printable = String.valueOf(key);
+        if (!printable.equals(invalidSoundKeys.put(source, printable))) {
+            logger.warning("Unknown sound type: " + printable);
         }
     }
 }

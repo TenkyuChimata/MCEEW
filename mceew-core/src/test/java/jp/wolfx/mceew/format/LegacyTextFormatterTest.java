@@ -25,6 +25,8 @@ class LegacyTextFormatterTest {
         assertEquals("§93", LegacyTextFormatter.shindo("3"));
         assertEquals("§e5弱", LegacyTextFormatter.shindo("5弱"));
         assertEquals("§e5-", LegacyTextFormatter.shindo("5-"));
+        assertEquals("§a4.0", LegacyTextFormatter.shindo("4.0"));
+        assertEquals("§65强", LegacyTextFormatter.shindo("5强"));
         assertEquals("§65強", LegacyTextFormatter.shindo("5強"));
         assertEquals("§c6弱", LegacyTextFormatter.shindo("6弱"));
         assertEquals("§46+", LegacyTextFormatter.shindo("6+"));

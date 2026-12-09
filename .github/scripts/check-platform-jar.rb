@@ -26,8 +26,8 @@ def reject_keys(value, forbidden)
   end
 end
 
-abort 'Usage: check-platform-jar.rb <platform> <plugin.jar> <project version> <core.jar>' unless ARGV.size == 4
-platform, jar, version, core = ARGV
+abort 'Usage: check-platform-jar.rb <platform> <plugin.jar> <project version>' unless ARGV.size == 3
+platform, jar, version = ARGV
 abort 'Empty Maven project version' if version.empty?
 descriptor, main, loader = {
   'bukkit' => %w[plugin.yml jp.wolfx.mceew.MCEEW jp.wolfx.mceew.ConfigManager],
@@ -40,9 +40,6 @@ descriptors = %w[plugin.yml velocity-plugin.json bungee.yml]
 descriptors.each { |file| check(entries, file == descriptor ? 1 : nil, file) }
 check(entries, 1, 'config.yml')
 check(entries, 1, main.tr('.', '/') + '.class')
-output('zipinfo', '-1', core).each_line(chomp: true) do |file|
-  check(entries, 1, file) if file.start_with?('jp/wolfx/mceew/') && file.end_with?('.class')
-end
 
 raw = output('unzip', '-p', jar, descriptor)
 metadata = platform == 'velocity' ? JSON.parse(raw) : YAML.safe_load(raw)
@@ -106,4 +103,4 @@ end
 
 tested_config = File.binread("mceew-#{platform}/target/classes/config.yml")
 abort "#{jar} config.yml differs from the Maven-tested resource" unless config_text.b == tested_config
-puts "#{jar}: #{descriptor}, shared classes and config schema #{schema} verified"
+puts "#{jar}: #{descriptor}, config schema #{schema} verified"

@@ -81,7 +81,7 @@ class VelocityCommandTest {
                 "§a[MCEEW] §3/eew test forecast§a - Send JMA forecast EEW test.",
                 "§a[MCEEW] §3/eew test alert§a - Send JMA alert EEW test.",
                 "§a[MCEEW] §3/eew test sc§a - Send Sichuan EEW test.",
-                "§a[MCEEW] §3/eew test fj§a - Send Taiwan/Fujian EEW test.",
+                "§a[MCEEW] §3/eew test fj§a - Send Fujian EEW test.",
                 "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.",
                 "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.",
                 "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.",
@@ -204,7 +204,7 @@ class VelocityCommandTest {
         assertEquals(1, player.titles().size());
         assertEquals(1, player.sounds().size());
         assertTrue(LEGACY.serialize(player.messages().get(1))
-                .startsWith("§c緊急地震速報（警報）"));
+                .startsWith("§b【テスト】§c緊急地震速報（警報）"));
         assertEquals("§eWarning: This is an Earthquake Early Warning test.",
                 LEGACY.serialize(player.messages().get(2)));
         assertEquals(4, harness.environment.consoleMessages().size());

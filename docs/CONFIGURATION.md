@@ -56,7 +56,7 @@ names per level and a count of the remaining areas.
 | Verified major warning, warning or advisory already in force | Announce once, including on the first connection. A repeated snapshot after reconnect stays quiet. |
 | New or expanded alert or increase in an area's alert level | Chat, title, subtitle and supported sound. A forecast on its own uses chat. |
 | Downgrade, correction, bulletin cancellation, official lifting or official deadline | A dated chat update. A correction that raises a region's alert can also use title and sound. |
-| Coastal or offshore observation | A chat update for that observation product. Observed waves and coastal estimates are labeled separately. A cancelled observation withdraws only that product. |
+| Coastal or offshore observation | The first verified snapshot caches existing observations silently. Later observations use chat. Observed waves and coastal estimates are labeled separately. A cancelled observation withdraws only that product. |
 | A previously announced hazard loses verification | A single status message, including when its verification deadline passes during a disconnect. Fresh verification of the same official state restores the status in chat. |
 
 The national product is VTSE41. VTSE51 and VTSE52 each have their own report ID,
@@ -99,9 +99,9 @@ At cold start the first snapshot fills the history silently. On reconnect MCEEW
 compares each product with the last cached version. It announces missed publications,
 corrections and withdrawals from the previously monitored period if dated within the
 past 24 hours. A previously unseen product dating from before the last confirmed
-snapshot enters the cache silently. When a known report changes to corrected or
-withdrawn and retains its original issue times, MCEEW announces that change if the
-outage lasted at most 24 hours. A late report can update the cache even when it is
+snapshot enters the cache silently. MCEEW also announces a correction or withdrawal
+of a known report that keeps its original issue times, both during a live connection
+and after an outage of up to 24 hours. A late report can update the cache even when it is
 too old to announce. This limit applies only to catch-up notifications. Withdrawals use chat. Report IDs are
 opaque. When the publication time, transmission time and revision status cannot
 establish an order, MCEEW keeps the accepted report.
@@ -243,7 +243,9 @@ On Velocity, the `alert` channel plays the warning source's `sound.key` with
 its configured `volume` and `pitch`. BungeeCord and Waterfall accept chat and
 title settings only. To pause the feed on a proxy, set `global.enabled` to
 `false`. You can still use `/eew reload` to enable it again. A proxy rejects
-invalid settings on reload and keeps its last working configuration.
+invalid settings on reload and keeps its last working configuration. A successful
+reload cancels notifications still queued under the previous settings. Use
+`/eew info tsunami` to check the current tsunami status after a reload.
 
 ## Proxy targets
 
@@ -287,7 +289,7 @@ Use the suffixes in the source table above for per-feed permissions.
 
 - **Bukkit and Velocity.** Players receive notifications by default. Deny `mceew.notify.all` to silence everything, or deny a single node such as `mceew.notify.jma.forecast` to mute just JMA forecasts.
 - **BungeeCord and Waterfall.** Grant `mceew.suppress.all` to mute everything, or grant `mceew.suppress.jma.forecast` to mute that feed. Grant proxy administrators `mceew.admin` explicitly. A permission provider that expands `mceew.*` can also grant suppression nodes.
-- **Test and reload.** Use the server console or an operator on Bukkit. Proxy players need `mceew.admin`. Each proxy test uses its source's targets and permissions. EEW tests also send a proxy-wide test announcement. The tsunami and special earthquake tests mark each delivered message and title with `【テスト】`.
+- **Test and reload.** Use the server console or an operator on Bukkit. Proxy players need `mceew.admin`. Each proxy test uses its source's targets and permissions. EEW tests also send a proxy-wide test announcement. All test notifications mark chat, titles and subtitles in the language of the source.
 
 ## Message placeholders
 

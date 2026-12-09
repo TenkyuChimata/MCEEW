@@ -35,7 +35,7 @@ public final class NotificationIntentFactory {
         NotificationIntent.SoundNotice tone = current && bulletin.prominent() && sound
                 ? new NotificationIntent.SoundNotice(profile.getSoundKey(), profile.getSoundVolume(), profile.getSoundPitch())
                 : null;
-        return new NotificationIntent(bulletin.source(), message != null, message, heading, tone);
+        return new NotificationIntent(bulletin.source(), message, heading, tone);
     }
 
     public static NotificationIntent fromRealtime(
@@ -267,7 +267,7 @@ public final class NotificationIntentFactory {
         }
         NotificationIntent.ChatNotice chat = new NotificationIntent.ChatNotice(
                 formattedMessage.get());
-        return Optional.of(new NotificationIntent(source, true, chat, null, null));
+        return Optional.of(new NotificationIntent(source, chat, null, null));
     }
 
     private static NotificationIntent realtime(
@@ -298,6 +298,6 @@ public final class NotificationIntentFactory {
                         profile.getSoundVolume(),
                         profile.getSoundPitch())
                 : null;
-        return new NotificationIntent(source, broadcastEnabled, chat, title, sound);
+        return new NotificationIntent(source, chat, title, sound);
     }
 }

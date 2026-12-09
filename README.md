@@ -5,7 +5,7 @@ standalone server or send alerts across a proxy network.
 
 ## Features
 
-- Receives JMA, CENC, Sichuan, Fujian, CWA, and Chongqing earthquake warnings
+- Receives JMA, CENC, Sichuan, Fujian and Chongqing earthquake warnings, plus CWA warnings where Wolfx supplies them
 - Announces earthquake reports from JMA and CENC and lets players look up the latest report
 - Announces JMA tsunami warnings, changes and observations, and new Nankai Trough or Hokkaido–Sanriku earthquake bulletins
 - Filters earthquake warnings and reports by each feed's minimum predicted, observed or reference intensity
@@ -31,7 +31,12 @@ sound requires a player on a backend server with a Minecraft Java client running
 
 1. Put the matching JAR in your server or proxy's `plugins/` directory. **For network-wide alerts, install MCEEW on the proxy only.** A second copy on a backend can send duplicate alerts.
 2. Start the server or proxy to generate `plugins/MCEEW/config.yml` (`plugins/mceew/config.yml` on Velocity).
-3. Edit the file to choose your warning sources and messages, then run `/eew reload`. Run `/eew test alert` to see what your players will receive.
+3. Edit the file to choose your warning sources and messages, then run `/eew reload`. Run `/eew test alert` when ready to send a marked test to players.
+
+If tests reach players but live reports seem quiet, check the console for
+`Connected to WebSocket API.` and try `/eew info jma`. The first earthquake
+list fills the cache silently. If the cache is populated, check the source
+switch, minimum intensity and player permissions.
 
 ### Minimum intensity
 

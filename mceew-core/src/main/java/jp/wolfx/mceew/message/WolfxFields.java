@@ -4,9 +4,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.math.BigDecimal;
+import java.util.regex.Pattern;
 
 /** Reads the numeric and string representations used by current and historical Wolfx feeds. */
 public final class WolfxFields {
+    private static final Pattern WHOLE_CLASS = Pattern.compile("[0-47](?:\\.0+)?");
+
     private WolfxFields() {
     }
 
@@ -48,6 +51,20 @@ public final class WolfxFields {
                 return true;
             default:
                 return false;
+        }
+    }
+
+    /** Ordered JMA/CWA class label in its own feed, or -1 for an unrecognized label. */
+    public static int shindoRank(String value) {
+        switch (value) {
+            case "5弱": case "5-": return 5;
+            case "5強": case "5强": case "5+": return 6;
+            case "6弱": case "6-": return 7;
+            case "6強": case "6强": case "6+": return 8;
+            default:
+                if (!WHOLE_CLASS.matcher(value).matches()) return -1;
+                int level = value.charAt(0) - '0';
+                return level == 7 ? 9 : level;
         }
     }
 

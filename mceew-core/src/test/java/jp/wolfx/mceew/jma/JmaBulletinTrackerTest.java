@@ -212,11 +212,39 @@ class JmaBulletinTrackerTest {
     }
 
     @Test
+    void firstVerifiedSnapshotAfterAnUnknownBaselineDoesNotReplayItsObservations() {
+        JsonObject frame = tsunami("with_observations");
+        JsonObject unknown = new JsonObject();
+        unknown.addProperty("status", "uninitialized");
+        assertTrue(send(unknown).isEmpty());
+        List<JmaBulletin> notices = send(frame);
+        assertEquals(1, notices.size());
+        assertTrue(notices.get(0).prominent());
+        assertTrue(info().contains("沖合の津波観測"));
+
+        JsonObject future = next("cleared", 1);
+        future.getAsJsonObject("report").addProperty("time", "2099-01-01T00:00:00Z");
+        assertTrue(send(future).isEmpty());
+        assertTrue(info().contains("大津波警報"));
+        JsonObject futureObservation = frame.deepCopy();
+        JsonObject observation = futureObservation.getAsJsonArray("observations").get(1).getAsJsonObject();
+        observation.addProperty("issuedAt", "2099-01-01T00:00:00Z");
+        observation.addProperty("status", "cancelled");
+        assertTrue(send(futureObservation).isEmpty());
+
+        frame.getAsJsonArray("observations").get(1).getAsJsonObject().addProperty("status", "cancelled");
+        assertEquals("VTSE52 取消", send(frame).get(0).render("%product% %action%"));
+        assertTrue(send(next("cleared", 2)).get(0).render("%headline%").contains("解除"));
+    }
+
+    @Test
     void observationProductsAdvanceIndependentlyAndNeverReplaceTheNationalForecast() {
         JsonObject frame = tsunami("with_observations");
         JsonArray obs = frame.getAsJsonArray("observations").deepCopy();
         frame.add("observations", new JsonArray());
         assertEquals(1, send(frame).size());
+        clock.now = clock.now.plusSeconds(100);
+        frame.addProperty("validUntil", clock.now.plusSeconds(90).toString());
         frame.add("observations", obs);
         List<JmaBulletin> changes = send(frame);
         assertEquals(2, changes.size());
@@ -321,6 +349,25 @@ class JmaBulletinTrackerTest {
     }
 
     @Test
+    void liveSpecialRevisionsOfTheSeededReportRemainVisibleWithoutANewTimestamp() {
+        JsonObject frame = WolfxFixtures.recordedReport("jma_special_eq", "jma_special_eq");
+        JsonObject report = frame.getAsJsonArray("reports").get(0).getAsJsonObject();
+        assertTrue(special(frame).isEmpty());
+
+        // A future-dated cache entry must not displace the known publication or block its revision.
+        JsonObject future = frame.deepCopy();
+        future.getAsJsonArray("reports").get(0).getAsJsonObject().addProperty("time", "2099-01-01T00:00:00Z");
+        assertTrue(special(future).isEmpty());
+        assertFalse(specialInfo().contains("2099"));
+
+        report.addProperty("status", "corrected");
+        assertEquals("訂正", special(frame).get(0).render("%action%"));
+        report.addProperty("status", "cancelled");
+        assertEquals("取消", special(frame).get(0).render("%action%"));
+        assertTrue(special(frame).isEmpty());
+    }
+
+    @Test
     void reconnectComparesProductRevisionsAndCachesOlderBackfillSilently() {
         JsonObject frame = WolfxFixtures.recordedReport("jma_special_eq_backfill", "jma_special_eq");
         JsonArray reports = frame.getAsJsonArray("reports");
@@ -349,6 +396,11 @@ class JmaBulletinTrackerTest {
         clock.now = clock.now.plusSeconds(60);
         tracker.connectionChanged(true);
         assertTrue(special(new JsonObject()).isEmpty());
+        JsonObject unusable = new JsonObject();
+        JsonArray entries = new JsonArray();
+        entries.add(new JsonObject());
+        unusable.add("reports", entries);
+        assertTrue(special(unusable).isEmpty());
         tracker.connectionChanged(false); // A failed resync must preserve the original comparison point.
         clock.now = clock.now.plusSeconds(60);
         tracker.connectionChanged(true);
@@ -394,7 +446,7 @@ class JmaBulletinTrackerTest {
     private JsonObject next(String name, int minutes) {
         JsonObject frame = tsunami(name);
         JsonObject report = frame.getAsJsonObject("report");
-        report.addProperty("time", clock.now.plusSeconds(60L * minutes).toString());
+        report.addProperty("time", clock.now.minusSeconds(3600).plusSeconds(60L * minutes).toString());
         report.remove("issuedAt");
         return frame;
     }

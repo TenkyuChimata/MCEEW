@@ -155,8 +155,8 @@ final class VelocityMceewRuntime implements AutoCloseable {
         processApplicationMessage(message);
     }
 
-    // TEST SEAM: observes the complete policy generation used by one application message.
-    VelocityMessageProcessor.ProcessingResult processApplicationMessage(String message) {
+    // A report must finish updating the shared tracker before a reload changes its policy.
+    synchronized VelocityMessageProcessor.ProcessingResult processApplicationMessage(String message) {
         ConfigGeneration generation = configGeneration.get();
         if (generation == null) {
             throw new IllegalStateException("Operational runtime has no active config generation");
@@ -182,7 +182,7 @@ final class VelocityMceewRuntime implements AutoCloseable {
                 processingPolicy(config), config.notificationConfigOrNull(), preparedOrchestrator));
     }
 
-    void commitConfiguration(PreparedConfiguration prepared) {
+    synchronized void commitConfiguration(PreparedConfiguration prepared) {
         Objects.requireNonNull(prepared, "prepared");
         ConfigGeneration replacement = prepared.consume();
         ConfigGeneration previous = configGeneration.getAndSet(replacement);
@@ -234,8 +234,7 @@ final class VelocityMceewRuntime implements AutoCloseable {
                 || !isActive()) {
             return false;
         }
-        generation.notificationOrchestrator.dispatchTest(sourceKey);
-        return true;
+        return generation.notificationOrchestrator.dispatchTest(sourceKey);
     }
 
     void start() {

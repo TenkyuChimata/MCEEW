@@ -146,7 +146,7 @@ final class BungeeCommand extends Command implements TabExecutor {
                 "§a[MCEEW] §3/eew test forecast§a - Send JMA forecast EEW test.");
         send(sender, "§a[MCEEW] §3/eew test alert§a - Send JMA alert EEW test.");
         send(sender, "§a[MCEEW] §3/eew test sc§a - Send Sichuan EEW test.");
-        send(sender, "§a[MCEEW] §3/eew test fj§a - Send Taiwan/Fujian EEW test.");
+        send(sender, "§a[MCEEW] §3/eew test fj§a - Send Fujian EEW test.");
         send(sender, "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.");
         send(sender, "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.");
         send(sender, "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.");

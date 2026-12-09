@@ -7,20 +7,17 @@ import jp.wolfx.mceew.format.PlaceholderRenderer;
  */
 public final class NotificationIntent {
     private final NotificationSource source;
-    private final boolean consoleDelivery;
     private final ChatNotice chat;
     private final TitleNotice title;
     private final SoundNotice sound;
 
     NotificationIntent(
             NotificationSource source,
-            boolean consoleDelivery,
             ChatNotice chat,
             TitleNotice title,
             SoundNotice sound
     ) {
         this.source = source;
-        this.consoleDelivery = consoleDelivery;
         this.chat = chat;
         this.title = title;
         this.sound = sound;
@@ -35,7 +32,7 @@ public final class NotificationIntent {
     }
 
     public boolean isConsoleDelivery() {
-        return consoleDelivery;
+        return chat != null;
     }
 
     public ChatNotice getChat() {

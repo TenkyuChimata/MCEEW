@@ -80,9 +80,12 @@ class WolfxMessageProcessorTest {
             ProcessingResult initial = processor.process(first);
             assertEquals(Outcome.CACHE_FIRST_VALUE, initial.outcome(), name);
             assertEquals(Outcome.CACHE_UNCHANGED, processor.process(first).outcome(), name);
+            head.addProperty("location", name + "訂正");
+            ProcessingResult replay = processor.process(corrected.toString());
+            assertEquals(Outcome.CACHE_UNCHANGED, replay.outcome(), name);
+            assertEquals(region, replay.earthquakeList().render("%region%"), name);
 
             corrected.addProperty("md5", "c".repeat(32));
-            head.addProperty("location", name + "訂正");
             ProcessingResult latest = processor.process(corrected.toString());
             assertEquals(Outcome.CACHE_CHANGED, latest.outcome(), name);
             assertEquals(name + "訂正", latest.earthquakeList().render("%region%"), name);

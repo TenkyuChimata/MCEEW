@@ -40,10 +40,12 @@ final class SpecialEarthquakeReports {
     synchronized List<JmaBulletin> accept(JsonObject data, boolean enabled, String format, Instant receivedAt) {
         if (connectedAt == null || !data.has("reports") || !data.get("reports").isJsonArray()) return List.of();
         List<JmaBulletin> changes = new ArrayList<>();
+        boolean validSnapshot = data.getAsJsonArray("reports").isEmpty();
         long receivedIn = session;
         for (JsonObject item : JmaReport.objects(data, "reports")) {
             JmaReport report = JmaReport.read(item);
-            if (report == null || !PRODUCTS.containsKey(report.product)) continue;
+            if (report == null || !PRODUCTS.containsKey(report.product) || report.issuedAfter(receivedAt)) continue;
+            validSnapshot = true;
             Entry old = latest.get(report.product);
             if (old != null && report.sameRevision(old.report)) {
                 latest.put(report.product, new Entry(report, appendix(data, item)));
@@ -56,27 +58,29 @@ final class SpecialEarthquakeReports {
                 changes.add(entry.bulletin(format, () -> isLatest(report, receivedIn)));
             }
         }
-        lastSyncedConnectionStart = connectedAt;
-        lastSnapshotAt = receivedAt;
-        disconnectedAt = null;
+        if (validSnapshot) {
+            lastSyncedConnectionStart = connectedAt;
+            lastSnapshotAt = receivedAt;
+            disconnectedAt = null;
+        }
         return changes;
     }
 
     private boolean shouldNotify(JmaReport report, Entry previous, Instant receivedAt) {
         if (lastSnapshotAt == null) return false; // First snapshot of this runtime.
         Instant publication = report.issuedAt == null ? report.time : report.issuedAt;
-        if (disconnectedAt == null) return publication != null && !publication.isBefore(connectedAt);
+        if (disconnectedAt == null) {
+            if (publication != null && !publication.isBefore(connectedAt)) return true;
+        } else {
+            Instant oldest = receivedAt.minus(MAX_CATCH_UP_AGE);
+            // An unseen product predating the last confirmed snapshot is historical backfill.
+            Instant monitoredFrom = previous == null ? lastSnapshotAt : lastSyncedConnectionStart;
+            if (publication != null && !publication.isBefore(monitoredFrom) && !publication.isBefore(oldest)) return true;
+            if (disconnectedAt.isBefore(oldest)) return false;
+        }
 
-        // The resumed snapshot also covers the gap before this socket opened.
-        Instant oldest = receivedAt.minus(MAX_CATCH_UP_AGE);
-        if (publication != null && publication.isAfter(receivedAt)) return false;
-        // An unseen product predating the last confirmed snapshot is historical backfill.
-        Instant monitoredFrom = previous == null ? lastSnapshotAt : lastSyncedConnectionStart;
-        if (publication != null && !publication.isBefore(monitoredFrom) && !publication.isBefore(oldest)) return true;
-
-        // A correction or withdrawal may retain the original times. Only a known report's
-        // advancing status across a short outage then gives evidence of a recent revision.
-        if (previous == null || disconnectedAt.isBefore(oldest)) return false;
+        // A known report's revision may advance while its original issue times stay unchanged.
+        if (previous == null) return false;
         JmaReport old = previous.report;
         boolean sameIssue = report.time == null ? report.id.equals(old.id) : report.time.equals(old.time);
         return sameIssue && !"issued".equals(report.status) && !report.status.equals(old.status)

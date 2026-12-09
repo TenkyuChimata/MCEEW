@@ -274,33 +274,34 @@ class BungeeNotificationDispatcherTest {
                 event(NotificationSource.JMA_ALERT), "test warning");
 
         assertFalse(testAccepted);
-        assertEquals(0, fixture.dispatcher.pendingDeliveryCount());
         assertTrue(player.chats().isEmpty());
         assertTrue(fixture.platform.consoleMessages().isEmpty());
     }
 
     @Test
-    void closeActivelyCancelsQueuedTasksAndCompletedTasksDoNotLeak() {
+    void closedDispatcherStopsPendingDelivery() {
         Fixture fixture = fixture(BungeeNotificationTestSupport.config().build());
         BungeeNotificationTestSupport.FakePlayer player =
                 fixture.platform.addPlayer("player", "lobby");
 
         fixture.dispatcher.dispatch(event(NotificationSource.SICHUAN_EEW));
-        assertEquals(1, fixture.dispatcher.pendingDeliveryCount());
         fixture.dispatcher.close();
-        assertEquals(0, fixture.dispatcher.pendingDeliveryCount());
         run(fixture);
         assertTrue(player.chats().isEmpty());
+    }
 
-        Fixture completed = fixture(BungeeNotificationTestSupport.config().build());
-        BungeeNotificationTestSupport.FakePlayer completedPlayer =
-                completed.platform.addPlayer("completed", "lobby");
-        for (int index = 0; index < 100; index++) {
-            completed.dispatcher.dispatch(event(NotificationSource.SICHUAN_EEW));
+    @Test
+    void reportsReachConsoleAndPlayersInOrderEvenOnAnUnorderedScheduler() {
+        Fixture fixture = fixture(BungeeNotificationTestSupport.config().build());
+        BungeeNotificationTestSupport.FakePlayer player = fixture.platform.addPlayer("player", "lobby");
+        fixture.dispatcher.dispatch(event(NotificationSource.JMA_ALERT));
+        fixture.dispatcher.dispatch(event(NotificationSource.JMA_SPECIAL_EQ));
+        for (int index = fixture.backend.tasks.size() - 1; index >= 0; index--) {
+            fixture.backend.run(index);
         }
-        run(completed);
-        assertEquals(100, completedPlayer.chats().size());
-        assertEquals(0, completed.dispatcher.pendingDeliveryCount());
+        List<String> expected = List.of("chat JMA_ALERT region", "chat JMA_SPECIAL_EQ region");
+        assertEquals(expected, player.chats());
+        assertEquals(expected, fixture.platform.consoleMessages());
     }
 
     @Test
@@ -315,7 +316,6 @@ class BungeeNotificationDispatcherTest {
 
         assertEquals(1, player.chats().size());
         assertEquals(1, player.titles().size());
-        assertEquals(0, fixture.dispatcher.pendingDeliveryCount());
     }
 
     @Test

@@ -294,7 +294,6 @@ class BungeeLifecycleHardeningTest {
         TrackingSink old = harness.sinks.get(0);
         assertEquals(BungeeCommandService.TestOutcome.DISPATCHED,
                 harness.shell.dispatchTest("forecast"));
-        assertEquals(1, old.pendingDeliveryCount());
         int queuedDelivery = harness.backend.tasks.size() - 1;
 
         harness.config.set(snapshot(true, "none"));
@@ -305,7 +304,6 @@ class BungeeLifecycleHardeningTest {
 
         assertEquals(List.of(BungeePluginShell.ReloadOutcome.SUCCESS), outcomes);
         assertTrue(old.isClosed());
-        assertEquals(0, old.pendingDeliveryCount());
         assertTrue(player.chats().isEmpty());
         assertTrue(harness.platform.consoleMessages().isEmpty());
     }
@@ -554,8 +552,5 @@ class BungeeLifecycleHardeningTest {
             return closed;
         }
 
-        private int pendingDeliveryCount() {
-            return dispatcher.pendingDeliveryCount();
-        }
     }
 }

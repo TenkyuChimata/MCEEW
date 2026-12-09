@@ -7,5 +7,5 @@ import jp.wolfx.mceew.notification.NotificationSource;
 interface BungeeNotificationEvent {
     NotificationSource source();
 
-    NotificationIntent build(BungeeChannelPolicy channels);
+    NotificationIntent build(BungeeConfigSnapshot.ChannelPolicy channels);
 }

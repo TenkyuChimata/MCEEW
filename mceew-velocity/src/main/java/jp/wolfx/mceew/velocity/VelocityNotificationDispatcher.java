@@ -10,8 +10,7 @@ import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import jp.wolfx.mceew.notification.OrderedNotificationQueue;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
@@ -29,11 +28,10 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
 
     private final ProxyServer proxyServer;
     private final Logger logger;
-    private final VelocityDelayScheduler scheduler;
+    private final OrderedNotificationQueue deliveries;
     private final VelocityNotificationConfig config;
     private final VelocityTargetResolver targetResolver;
     private final Set<String> warnedInvalidSoundKeys = ConcurrentHashMap.newKeySet();
-    private final AtomicBoolean closed = new AtomicBoolean();
 
     VelocityNotificationDispatcher(
             ProxyServer proxyServer,
@@ -43,48 +41,24 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
     ) {
         this.proxyServer = Objects.requireNonNull(proxyServer, "proxyServer");
         this.logger = Objects.requireNonNull(logger, "logger");
-        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.deliveries = new OrderedNotificationQueue(scheduler, (message, error) -> logger.warn(message, error));
         this.config = Objects.requireNonNull(config, "config");
         targetResolver = new VelocityTargetResolver(proxyServer, config.targets(), logger);
     }
 
-    void dispatch(VelocityNotificationEvent event) {
-        Objects.requireNonNull(event, "event");
-        if (closed.get()) {
-            return;
-        }
-        try {
-            scheduler.schedule(() -> deliverIfActive(event), 0L, TimeUnit.NANOSECONDS);
-        } catch (IllegalStateException error) {
-            if (!closed.get()) {
-                throw error;
-            }
-        }
+    boolean dispatch(VelocityNotificationEvent event) {
+        return deliveries.submit(() -> deliverIfActive(event));
     }
 
-    void dispatchTest(VelocityNotificationEvent event, String warning) {
-        Objects.requireNonNull(event, "event");
-        Objects.requireNonNull(warning, "warning");
-        if (closed.get()) {
-            return;
-        }
-        try {
-            scheduler.schedule(() -> {
-                if (closed.get()) {
-                    return;
-                }
-                deliverIfActive(event);
-                deliverTestWarning(warning);
-            }, 0L, TimeUnit.NANOSECONDS);
-        } catch (IllegalStateException error) {
-            if (!closed.get()) {
-                throw error;
-            }
-        }
+    boolean dispatchTest(VelocityNotificationEvent event, String warning) {
+        return deliveries.submit(() -> {
+            deliverIfActive(event);
+            deliverTestWarning(warning);
+        });
     }
 
     private void deliverIfActive(VelocityNotificationEvent event) {
-        if (closed.get()) {
+        if (deliveries.isClosed()) {
             return;
         }
         deliverConsole(event);
@@ -98,7 +72,7 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
             return;
         }
         for (VelocityTargetResolver.Recipient recipient : recipients) {
-            if (closed.get()) {
+            if (deliveries.isClosed()) {
                 return;
             }
             try {
@@ -114,7 +88,7 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
     private void deliverConsole(VelocityNotificationEvent event) {
         try {
             NotificationIntent intent = event.build(config.proxyChannels(event.source()));
-            if (intent != null && intent.isConsoleDelivery() && intent.getChat() != null) {
+            if (intent != null && intent.isConsoleDelivery()) {
                 proxyServer.getConsoleCommandSource().sendMessage(
                         component(intent.getChat().render()));
             }
@@ -125,7 +99,7 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
     }
 
     private void deliverTestWarning(String warning) {
-        if (closed.get()) {
+        if (deliveries.isClosed()) {
             return;
         }
         try {
@@ -135,7 +109,7 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
                     error);
         }
         for (Player player : proxyServer.getAllPlayers()) {
-            if (closed.get()) {
+            if (deliveries.isClosed()) {
                 return;
             }
             try {
@@ -310,10 +284,10 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
 
     @Override
     public void close() {
-        closed.set(true);
+        deliveries.close();
     }
 
     boolean isClosed() {
-        return closed.get();
+        return deliveries.isClosed();
     }
 }

@@ -45,21 +45,26 @@ public final class RealtimeReportTracker {
             boolean publicProduct = event instanceof JmaEewEvent
                     && "一般向け緊急地震速報".equals(((JmaEewEvent) event).getCodeType());
             RealtimeEewEvent previous = publicProduct ? publicWarning : regular;
-            // Within a feed, the validated wire times have fixed-width chronological order.
-            if (last != null && (last.isCancelled() || event.getReportTime().compareTo(last.getReportTime()) < 0)) {
-                return false;
-            }
-            if (!event.isCancelled()) {
-                if (last != null && last.isFinalReport()) return false;
-                if (previous != null && !supersedes(event, previous)) return false;
-            }
-            last = event;
+            if (last != null && last.isCancelled()) return false;
+            // An independent public warning can arrive behind an ongoing forecast.
+            // Once the forecast is final, only warnings issued at or after it are current.
+            boolean ongoingForecast = regular == null || !regular.isFinalReport();
+            boolean allowLateWarning = publicProduct && !event.isCancelled() && ongoingForecast;
+            if (earlierThan(event, allowLateWarning ? previous : last)) return false;
+            if (!event.isCancelled() && previous != null
+                    && (previous.isFinalReport() || !supersedes(event, previous))) return false;
+
+            if (!earlierThan(event, last)) last = event;
             if (publicProduct) {
                 publicWarning = event;
             } else {
                 regular = event;
             }
             return true;
+        }
+
+        private static boolean earlierThan(RealtimeEewEvent event, RealtimeEewEvent previous) {
+            return previous != null && event.getReportTime().compareTo(previous.getReportTime()) < 0;
         }
 
         private static boolean supersedes(RealtimeEewEvent event, RealtimeEewEvent previous) {

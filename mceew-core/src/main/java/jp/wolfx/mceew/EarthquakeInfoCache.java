@@ -22,11 +22,7 @@ final class EarthquakeInfoCache {
     private final Slot<CencSnapshot> cenc = new Slot<>();
 
     enum UpdateResult {
-        FIRST_VALUE, UNCHANGED, CHANGED, BELOW_MINIMUM;
-
-        boolean shouldNotify(boolean enabled) {
-            return this == CHANGED && enabled;
-        }
+        FIRST_VALUE, UNCHANGED, CHANGED, BELOW_MINIMUM
     }
 
     private static final class Slot<T extends Snapshot> {
@@ -38,6 +34,7 @@ final class EarthquakeInfoCache {
                 throw new IllegalArgumentException("Invalid earthquake list md5");
             }
             T old = current;
+            if (old != null && old.md5.equalsIgnoreCase(next.md5)) return UpdateResult.UNCHANGED;
             // CENC lists are ordered by publication. Legacy rows carry only the origin time.
             if (old != null && !next.reportTime.isEmpty() && !old.reportTime.isEmpty()
                     && next.reportTime.compareTo(old.reportTime) < 0) {
@@ -61,7 +58,6 @@ final class EarthquakeInfoCache {
 
         private UpdateResult classify(T old, T next, Head<T> seen) {
             if (old == null) return UpdateResult.FIRST_VALUE;
-            if (old.md5.equalsIgnoreCase(next.md5)) return UpdateResult.UNCHANGED;
             if (next instanceof JmaSnapshot && !old.identity().equals(next.identity())) {
                 // An older JMA event can regain No1 when a newer event is withdrawn.
                 int order = next.rawTime.compareTo(old.rawTime);
@@ -93,30 +89,12 @@ final class EarthquakeInfoCache {
         return cenc.current;
     }
 
-    UpdateResult updateJma(JmaSnapshot snapshot) {
-        return updateJma(snapshot, true);
-    }
-
-    UpdateResult updateCenc(CencSnapshot snapshot) {
-        return updateCenc(snapshot, true);
-    }
-
     UpdateResult updateJma(JmaSnapshot snapshot, boolean meetsMinimum) {
         return jma.update(snapshot, meetsMinimum);
     }
 
     UpdateResult updateCenc(CencSnapshot snapshot, boolean meetsMinimum) {
         return cenc.update(snapshot, meetsMinimum);
-    }
-
-    String formatJma(String template) {
-        JmaSnapshot snapshot = getJma();
-        return snapshot == null ? NOT_AVAILABLE : snapshot.format(template);
-    }
-
-    String formatCenc(String template) {
-        CencSnapshot snapshot = getCenc();
-        return snapshot == null ? NOT_AVAILABLE : snapshot.format(template);
     }
 
     abstract static class Snapshot {

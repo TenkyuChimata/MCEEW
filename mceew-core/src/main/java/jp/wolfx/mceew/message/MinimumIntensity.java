@@ -67,7 +67,6 @@ public final class MinimumIntensity {
         CHINESE("a Chinese intensity degree (integer 1–12)");
 
         private static final Pattern DEGREE = Pattern.compile("[1-9]|1[0-2]");
-        private static final Pattern WHOLE_CLASS = Pattern.compile("[0-47](?:\\.0+)?");
         private final String legalValues;
 
         Scale(String legalValues) {
@@ -76,7 +75,7 @@ public final class MinimumIntensity {
 
         int minimumRank(String value) {
             if (this == CHINESE) return DEGREE.matcher(value).matches() ? Integer.parseInt(value) : -1;
-            return classRank(value);
+            return WolfxFields.shindoRank(value);
         }
 
         boolean allows(String value, int minimum) {
@@ -90,22 +89,8 @@ public final class MinimumIntensity {
                     return true;
                 }
             }
-            int rank = classRank(value);
+            int rank = WolfxFields.shindoRank(value);
             return rank < 0 || rank >= minimum;
-        }
-
-        // The two agencies share these ordered class labels. Ranks are local to each feed.
-        private static int classRank(String value) {
-            switch (value) {
-                case "5弱": case "5-": return 5;
-                case "5強": case "5强": case "5+": return 6;
-                case "6弱": case "6-": return 7;
-                case "6強": case "6强": case "6+": return 8;
-                default:
-                    if (!WHOLE_CLASS.matcher(value).matches()) return -1;
-                    int level = value.charAt(0) - '0';
-                    return level == 7 ? 9 : level;
-            }
         }
     }
 }

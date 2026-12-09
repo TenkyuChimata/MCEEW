@@ -104,7 +104,7 @@ final class VelocityCommand implements SimpleCommand {
             send(source,
                     "§a[MCEEW] §3/eew test alert§a - Send JMA alert EEW test.");
             send(source, "§a[MCEEW] §3/eew test sc§a - Send Sichuan EEW test.");
-            send(source, "§a[MCEEW] §3/eew test fj§a - Send Taiwan/Fujian EEW test.");
+            send(source, "§a[MCEEW] §3/eew test fj§a - Send Fujian EEW test.");
             send(source, "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.");
             send(source, "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.");
             send(source, "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.");

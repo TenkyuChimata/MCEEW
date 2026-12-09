@@ -142,14 +142,15 @@ class BukkitNotificationDispatcherTest {
     }
 
     @Test
-    void invalidSoundWarnsAndSkipsPlayback() {
-        DispatcherHarness harness = new DispatcherHarness(1);
+    void invalidSoundWarnsOnceAcrossPlayersAndSkipsPlayback() {
+        DispatcherHarness harness = new DispatcherHarness(2);
 
         harness.dispatcher.deliverRegional(
                 NotificationSource.SICHUAN_EEW,
                 () -> regional(false, false, true, "BAD SOUND"));
 
         assertTrue(harness.player(0).sounds.isEmpty());
+        assertTrue(harness.player(1).sounds.isEmpty());
         assertEquals(List.of("Unknown sound type: BAD SOUND"), harness.warnings);
     }
 

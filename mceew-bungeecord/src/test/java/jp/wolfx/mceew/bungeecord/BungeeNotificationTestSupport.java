@@ -40,7 +40,7 @@ final class BungeeNotificationTestSupport {
 
             @Override
             public jp.wolfx.mceew.notification.NotificationIntent build(
-                    BungeeChannelPolicy channels
+                    BungeeConfigSnapshot.ChannelPolicy channels
             ) {
                 if (BungeeNotificationSources.isEarthquakeList(source)) {
                     return NotificationIntentFactory.earthquakeList(

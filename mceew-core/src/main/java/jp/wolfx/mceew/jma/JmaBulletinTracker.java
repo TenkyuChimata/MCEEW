@@ -30,6 +30,7 @@ public final class JmaBulletinTracker {
     private boolean warnedUnavailable;
     private boolean disconnected;
     private boolean awaiting = true;
+    private boolean awaitingObservationBaseline = true;
     private DelayScheduler scheduler;
     private Consumer<JmaBulletin> deadlineDelivery;
     private ScheduledAction scheduled;
@@ -48,6 +49,7 @@ public final class JmaBulletinTracker {
 
     public synchronized void connectionChanged(boolean open) {
         awaiting = true;
+        awaitingObservationBaseline = true;
         disconnected = !open;
         special.connectionChanged(open, clock.instant());
         // Keep the previous lease's deadline running across an outage. Queries already report loss of contact.
@@ -87,8 +89,9 @@ public final class JmaBulletinTracker {
         if (disconnected) return List.of();
         TsunamiSnapshot next = new TsunamiSnapshot(data.deepCopy());
         List<JmaBulletin> notices = new ArrayList<>();
+        Instant receivedAt = clock.instant();
         boolean first = awaiting;
-        boolean nationalAccepted = acceptNational(next);
+        boolean nationalAccepted = acceptNational(next, receivedAt);
         if (nationalAccepted) {
             cancelDeadline();
             if (next.report != null) {
@@ -105,32 +108,34 @@ public final class JmaBulletinTracker {
             }
             current = next;
             awaiting = false;
-            State state = next.stateAt(clock.instant());
+            State state = next.stateAt(receivedAt);
             nationalNotice(state, first || lastOfficial == null, enabled, pattern, notices);
             scheduleDeadline(state, enabled, pattern);
         }
         // Even an older national bulletin can carry a newer, independently timed observation.
         if (!awaiting && current != null && current.report != null && next.report != null
-                && next.stateAt(clock.instant()).allowsObservations()
-                && current.stateAt(clock.instant()).allowsObservations()) {
+                && next.stateAt(receivedAt).allowsObservations()
+                && current.stateAt(receivedAt).allowsObservations()) {
             for (JsonObject dataReport : JmaReport.objects(next.data, "observations")) {
                 JmaReport report = JmaReport.read(dataReport);
-                if (report == null || !List.of("VTSE51", "VTSE52").contains(report.product)
+                if (report == null || report.issuedAfter(receivedAt) || !List.of("VTSE51", "VTSE52").contains(report.product)
                         || !related(report, next, nationalAccepted)) continue;
                 if (!report.newerThan(observations.get(report.product))) continue;
                 observations.put(report.product, report);
-                if (enabled && !first) {
+                if (enabled && !awaitingObservationBaseline) {
                     JmaBulletin.Builder notice = TsunamiSnapshot.observation(report, pattern);
                     notice.current = () -> observationCurrent(report);
                     notices.add(notice.build(false));
                 }
             }
+            awaitingObservationBaseline = false;
         }
         return notices;
     }
 
-    private boolean acceptNational(TsunamiSnapshot next) {
+    private boolean acceptNational(TsunamiSnapshot next, Instant receivedAt) {
         if (next.report == null) return true; // stateAt() handles missing official authority.
+        if (next.report.issuedAfter(receivedAt)) return false;
         if (!next.report.sameRevision(newestNational)) return next.report.newerThan(newestNational);
 
         // In a single official revision the service can renew its lease or reach the official deadline.
@@ -139,7 +144,7 @@ public final class JmaBulletinTracker {
         if (next.lease.isBefore(newestLease)) return false;
         // During a session a replay cannot undo an explicit loss of authority.
         return awaiting || !next.lease.equals(newestLease) || current == null
-                || !current.stateAt(clock.instant()).unavailable();
+                || !current.stateAt(receivedAt).unavailable();
     }
 
     private static boolean sameEvent(JmaReport left, JmaReport right) {

@@ -1,6 +1,7 @@
 package jp.wolfx.mceew;
 
 import jp.wolfx.mceew.jma.JmaBulletin;
+import jp.wolfx.mceew.notification.EewExample;
 import jp.wolfx.mceew.notification.NotificationSource;
 import org.bukkit.command.CommandSender;
 
@@ -36,7 +37,7 @@ final class BukkitMceewCommand {
             return true;
         } else if (args[0].equalsIgnoreCase("reload") && sender.isOp()) {
             if (!configurationReloader.prepareAndApply()) {
-                sender.sendMessage("§c[MCEEW] Configuration reload failed; the existing file was left unchanged.");
+                sender.sendMessage("§c[MCEEW] Configuration reload failed. Check the server log for details.");
                 return true;
             }
             restartWebSocket.run();
@@ -69,33 +70,16 @@ final class BukkitMceewCommand {
                     runtime.deliverBulletin(JmaBulletin.test(source));
                     return true;
                 }
-                if (args[1].equalsIgnoreCase("forecast")) {
-                    runtime.eewTest(0);
-                    return true;
-                } else if (args[1].equalsIgnoreCase("alert")) {
-                    runtime.eewTest(1);
-                    return true;
-                } else if (args[1].equalsIgnoreCase("sc")) {
-                    runtime.eewTest(2);
-                    return true;
-                } else if (args[1].equalsIgnoreCase("fj")) {
-                    runtime.eewTest(3);
-                    return true;
-                } else if (args[1].equalsIgnoreCase("cwa")) {
-                    runtime.eewTest(4);
-                    return true;
-                } else if (args[1].equalsIgnoreCase("cenc")) {
-                    runtime.eewTest(5);
-                    return true;
-                } else if (args[1].equalsIgnoreCase("cq")) {
-                    runtime.eewTest(6);
+                EewExample example = EewExample.forCommand(args[1]);
+                if (example != null) {
+                    runtime.eewTest(example);
                     return true;
                 }
             } else {
                 sender.sendMessage("§a[MCEEW] §3/eew test forecast§a - Send JMA forecast EEW test.");
                 sender.sendMessage("§a[MCEEW] §3/eew test alert§a - Send JMA alert EEW test.");
                 sender.sendMessage("§a[MCEEW] §3/eew test sc§a - Send Sichuan EEW test.");
-                sender.sendMessage("§a[MCEEW] §3/eew test fj§a - Send Taiwan/Fujian EEW test.");
+                sender.sendMessage("§a[MCEEW] §3/eew test fj§a - Send Fujian EEW test.");
                 sender.sendMessage("§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.");
                 sender.sendMessage("§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.");
                 sender.sendMessage("§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.");

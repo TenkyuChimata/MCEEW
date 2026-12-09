@@ -114,6 +114,32 @@ class MinimumIntensityTest {
     }
 
     @Test
+    void separatelyIssuedPublicWarningCanQualifyAfterANewerForecast() {
+        ProcessingPolicy policy = policy(Map.of("jma_eew", 7));
+        JsonObject warning = recordedReport("plum_warning");
+        JsonObject forecast = recordedReport("forecast_update");
+        forecast.add("EventID", warning.get("EventID"));
+        forecast.addProperty("AnnouncedTime", "2023/05/05 21:58:17");
+        assertEquals(Outcome.BELOW_MINIMUM, send(forecast, policy));
+        assertEquals(Outcome.FRESH_REALTIME, send(warning, policy));
+        assertEquals(Outcome.IGNORED, send(warning, policy));
+        forecast.addProperty("Serial", 5);
+        forecast.addProperty("AnnouncedTime", "2023/05/05 21:58:16");
+        assertEquals(Outcome.IGNORED, send(forecast, policy));
+        forecast.addProperty("AnnouncedTime", "2023/05/05 21:58:18");
+        forecast.addProperty("isFinal", true);
+        assertEquals(Outcome.FRESH_REALTIME, send(forecast, policy));
+        warning.addProperty("Serial", 2);
+        assertEquals(Outcome.IGNORED, send(warning, policy));
+        warning.add("AnnouncedTime", forecast.get("AnnouncedTime"));
+        assertEquals(Outcome.FRESH_REALTIME, send(warning, policy));
+        assertEquals(Outcome.IGNORED, send(warning, policy));
+        forecast.addProperty("Serial", 6);
+        forecast.addProperty("isFinal", false);
+        assertEquals(Outcome.IGNORED, send(forecast, policy));
+    }
+
+    @Test
     void sparseCwaCancellationUsesFeedIdAndPassesWhenLocalHistoryIsMissing() {
         ProcessingPolicy policy = policy(Map.of("cwa_eew", "6弱"));
         JsonObject report = recordedReport("cwa_eew");

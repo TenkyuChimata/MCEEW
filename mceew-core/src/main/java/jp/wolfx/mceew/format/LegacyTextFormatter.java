@@ -1,6 +1,5 @@
 package jp.wolfx.mceew.format;
 
-import java.util.Objects;
 import java.util.regex.Pattern;
 import jp.wolfx.mceew.message.WolfxFields;
 
@@ -40,27 +39,8 @@ public final class LegacyTextFormatter {
 
     public static String shindo(String shindo) {
         if (!hasDisplayValue(shindo)) return SHINDO_COLORS[0] + "不明";
-        if (Objects.equals(shindo, "1")) {
-            return SHINDO_COLORS[1] + shindo;
-        } else if (Objects.equals(shindo, "2")) {
-            return SHINDO_COLORS[2] + shindo;
-        } else if (Objects.equals(shindo, "3")) {
-            return SHINDO_COLORS[3] + shindo;
-        } else if (Objects.equals(shindo, "4")) {
-            return SHINDO_COLORS[4] + shindo;
-        } else if (Objects.equals(shindo, "5弱") || Objects.equals(shindo, "5-")) {
-            return SHINDO_COLORS[5] + shindo;
-        } else if (Objects.equals(shindo, "5強") || Objects.equals(shindo, "5+")) {
-            return SHINDO_COLORS[6] + shindo;
-        } else if (Objects.equals(shindo, "6弱") || Objects.equals(shindo, "6-")) {
-            return SHINDO_COLORS[7] + shindo;
-        } else if (Objects.equals(shindo, "6強") || Objects.equals(shindo, "6+")) {
-            return SHINDO_COLORS[8] + shindo;
-        } else if (Objects.equals(shindo, "7")) {
-            return SHINDO_COLORS[9] + shindo;
-        } else {
-            return SHINDO_COLORS[0] + shindo;
-        }
+        int rank = WolfxFields.shindoRank(shindo);
+        return SHINDO_COLORS[Math.max(0, rank)] + shindo;
     }
 
     public static String intensity(String intensity) {

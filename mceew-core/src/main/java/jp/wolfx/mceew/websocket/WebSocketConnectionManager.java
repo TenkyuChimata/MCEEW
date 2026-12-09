@@ -64,7 +64,6 @@ public final class WebSocketConnectionManager {
     private long generation;
     private ConnectionState state = ConnectionState.STOPPED;
     private long nextReconnectDelayMillis;
-    private long bootstrapGeneration = -1L;
     private long livenessSequence;
     private WebSocket activeSocket;
     private CompletableFuture<WebSocket> connecting;
@@ -526,7 +525,7 @@ public final class WebSocketConnectionManager {
         CompletableFuture<WebSocket> send = null;
         Throwable sendFailure = null;
         synchronized (lock) {
-            if (!isCurrentBootstrap(token, socket)) {
+            if (!isCurrentSocket(token, socket)) {
                 return;
             }
             try {
@@ -552,7 +551,7 @@ public final class WebSocketConnectionManager {
     private void scheduleBootstrapQuery(long token, WebSocket socket, int queryIndex) {
         Throwable scheduleFailure = null;
         synchronized (lock) {
-            if (!isCurrentBootstrap(token, socket) || scheduledBootstrap != null) {
+            if (!isCurrentSocket(token, socket) || scheduledBootstrap != null) {
                 return;
             }
             try {
@@ -573,7 +572,7 @@ public final class WebSocketConnectionManager {
 
     private void runBootstrapQuery(long token, WebSocket socket, int queryIndex) {
         synchronized (lock) {
-            if (!isCurrentBootstrap(token, socket) || scheduledBootstrap == null) {
+            if (!isCurrentSocket(token, socket) || scheduledBootstrap == null) {
                 return;
             }
             scheduledBootstrap = null;
@@ -585,10 +584,6 @@ public final class WebSocketConnectionManager {
             long token, WebSocket socket, String query, Throwable error) {
         handleConnectionFailure(token, socket, error,
                 "Failed to send WebSocket bootstrap query: " + query);
-    }
-
-    private boolean isCurrentBootstrap(long token, WebSocket socket) {
-        return bootstrapGeneration == token && isCurrentSocket(token, socket);
     }
 
     private boolean isCurrentGeneration(long token) {
@@ -668,7 +663,6 @@ public final class WebSocketConnectionManager {
         public void onOpen(WebSocket socket) {
             ScheduledAction connectTimeout;
             ScheduledAction reconnect;
-            boolean startBootstrap;
             synchronized (lock) {
                 if (!isCurrentGeneration(token) || (activeSocket != null && activeSocket != socket)) {
                     socket.abort();
@@ -686,10 +680,6 @@ public final class WebSocketConnectionManager {
                 nextReconnectDelayMillis = initialReconnectDelayMillis;
                 state = ConnectionState.CONNECTED;
                 connectionListener.accept(true);
-                startBootstrap = bootstrapGeneration != token;
-                if (startBootstrap) {
-                    bootstrapGeneration = token;
-                }
             }
             cancel(connectTimeout);
             cancel(reconnect);
@@ -697,9 +687,7 @@ public final class WebSocketConnectionManager {
                     ? "Reconnected to WebSocket API."
                     : "Connected to WebSocket API.");
             requestNext(token, socket);
-            if (startBootstrap) {
-                sendBootstrapQuery(token, socket, 0);
-            }
+            sendBootstrapQuery(token, socket, 0);
             scheduleKeepAlivePing(token, socket);
         }
 
