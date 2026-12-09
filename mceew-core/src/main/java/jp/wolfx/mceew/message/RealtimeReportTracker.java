@@ -11,8 +11,7 @@ public final class RealtimeReportTracker {
 
     public synchronized boolean accept(WolfxMessageRouter.MessageType source, RealtimeEewEvent event) {
         boolean training = event instanceof JmaEewEvent && ((JmaEewEvent) event).isTraining();
-        String id = event.getEventId().isEmpty() ? event.getOriginTime() : event.getEventId();
-        String key = source.name() + "/" + training + "/" + id;
+        String key = source.name() + "/" + training + "/" + event.trackingId();
         EventReports reports = latest.get(key);
         if (reports == null) reports = new EventReports();
         if (!reports.accept(event)) {
@@ -37,10 +36,10 @@ public final class RealtimeReportTracker {
                     && "一般向け緊急地震速報".equals(((JmaEewEvent) event).getCodeType());
             RealtimeEewEvent previous = publicProduct ? publicWarning : regular;
             // Within a feed, the validated wire times have fixed-width chronological order.
-            if (last != null && (cancelled(last) || event.getReportTime().compareTo(last.getReportTime()) < 0)) {
+            if (last != null && (last.isCancelled() || event.getReportTime().compareTo(last.getReportTime()) < 0)) {
                 return false;
             }
-            if (!cancelled(event)) {
+            if (!event.isCancelled()) {
                 if (last != null && last.isFinalReport()) return false;
                 if (previous != null && !supersedes(event, previous)) return false;
             }
@@ -62,7 +61,4 @@ public final class RealtimeReportTracker {
         }
     }
 
-    private static boolean cancelled(RealtimeEewEvent event) {
-        return event instanceof JmaEewEvent && ((JmaEewEvent) event).isCancelled();
-    }
 }

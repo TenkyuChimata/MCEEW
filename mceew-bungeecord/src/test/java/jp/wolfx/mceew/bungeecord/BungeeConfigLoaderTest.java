@@ -33,7 +33,7 @@ class BungeeConfigLoaderTest {
         assertTrue(config.sourceGates().cwa());
         assertTrue(config.sourceGates().cenc());
         assertTrue(config.sourceGates().chongqing());
-        assertEquals("yyyy年MM月dd日 HH時mm分ss秒", config.timeFormat());
+        assertEquals("yyyy-MM-dd HH:mm:ss", config.timeFormat());
         assertTrue(config.notificationDefaults().broadcast());
         assertTrue(config.notificationDefaults().title());
         assertEquals(9, config.notificationSources().size());
@@ -246,10 +246,21 @@ class BungeeConfigLoaderTest {
         BungeeConfigSnapshot config = loader().loadSnapshot();
 
         assertTrue(config.notificationSources().get(NotificationSource.JMA_ALERT)
-                .message().startsWith("&c緊急地震速報"));
+                .message().startsWith("%status_color%緊急地震速報"));
         assertNotNull(config.notificationSources().get(NotificationSource.JMA_ALERT).title());
         assertTrue(config.notificationSources().get(NotificationSource.CENC_EARTHQUAKE_LIST)
-                .message().startsWith("&e中国地震台网"));
+                .message().startsWith("&b中国地震台网"));
+    }
+
+    @Test
+    void oldBundledTitleUpgradesWithoutRewritingCustomSettings() throws Exception {
+        String yaml = minimalConfig("all") + "notifications:\n  sources:\n    jma_alert:\n"
+                + "      title: '&c緊急地震速報 (%flag%) %type%'\n      subtitle: ' %region% '";
+        write(yaml);
+        BungeeConfigSnapshot.SourceSettings settings = loader().loadSnapshot().source(NotificationSource.JMA_ALERT);
+        assertEquals("%status_color%緊急地震速報（%flag%）{? %type%}", settings.title());
+        assertEquals(" %region% ", settings.subtitle());
+        assertEquals(yaml, Files.readString(temporaryDirectory.resolve("config.yml")));
     }
 
     private BungeeConfigLoader loader() {

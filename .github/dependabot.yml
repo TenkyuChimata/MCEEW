@@ -1,0 +1,21 @@
+# To get started with Dependabot version updates, you'll need to specify which
+# package ecosystems to update and where the package manifests are located.
+# Please see the documentation for all configuration options:
+# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
+
+version: 2
+updates:
+  - package-ecosystem: maven
+    directories:
+      - "/"
+      - "/mceew-core"
+      - "/mceew-bukkit"
+      - "/mceew-velocity"
+      - "/mceew-bungeecord"
+    schedule:
+      interval: "daily"
+    ignore:
+      # This is the intentional oldest compile baseline for one-Jar 3.4.x-4.x compatibility.
+      - dependency-name: "com.velocitypowered:velocity-api"
+      # This release is the intentional BungeeCord/Waterfall compatibility compile baseline.
+      - dependency-name: "net.md-5:bungeecord-api"

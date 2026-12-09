@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import jp.wolfx.mceew.format.PreviousMessageDefaults;
 import jp.wolfx.mceew.notification.NotificationSource;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -464,6 +465,7 @@ final class BungeeConfigLoader {
             String path
     ) throws BungeeConfigException {
         Object value = user.containsKey(key) ? user.get(key) : bundled.get(key);
+        if (PreviousMessageDefaults.matches(path, value)) value = bundled.get(key);
         if (!(value instanceof String)) {
             throw new BungeeConfigException(path + " must be a string");
         }

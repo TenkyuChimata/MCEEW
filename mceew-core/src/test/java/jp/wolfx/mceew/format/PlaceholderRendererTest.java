@@ -45,4 +45,21 @@ class PlaceholderRendererTest {
         assertEquals("A\\B", PlaceholderRenderer.render(
                 "%region%", "%region%", "A\\B"));
     }
+
+    @Test
+    void optionalTextOwnsItsLabelsSeparatorsAndNewlines() {
+        String template = "速報{? %type%}{?\n階級 %max_lpgm%}{?\n位置 %lat% / %lon%}{?\n震度 %shindo%}";
+        assertEquals("速報\n階級 0", PlaceholderRenderer.render(template,
+                "%type%", "", "%max_lpgm%", "0", "%lat%", "-34", "%lon%", "", "%shindo%", "§f不明"));
+        assertEquals("速報 最終報\n位置 -34 / 0\n震度 §c6弱", PlaceholderRenderer.render(template,
+                "%type%", "最終報", "%lat%", "-34", "%lon%", "0", "%shindo%", "§c6弱"));
+        assertEquals("仮定値", PlaceholderRenderer.render("%depth%{? / %depth%}", "%depth%", "仮定値"));
+    }
+
+    @Test
+    void optionalValuesAreLiteralAndExistingCustomSpacingIsPreserved() {
+        String wire = "{?\n%mag%} $1\\x";
+        assertEquals("\n [" + wire + "]\n\n%custom% ", PlaceholderRenderer.render(
+                "\n [{?%info%}]\n\n%custom% ", "%info%", wire, "%mag%", "9"));
+    }
 }

@@ -76,10 +76,10 @@ class MceewCommandCharacterizationTest {
         assertTrue(command(harness, sender, "info", "cenc"));
 
         assertEquals(2, messages.size());
-        assertTrue(messages.get(0).startsWith("§e地震情報\n"));
+        assertTrue(messages.get(0).startsWith("§b気象庁 地震情報\n"));
         assertTrue(messages.get(0).contains("能登半島沖"));
         assertTrue(messages.get(0).contains("津波警報等"));
-        assertTrue(messages.get(1).startsWith("§e中国地震台网 (正式测定)\n"));
+        assertTrue(messages.get(1).startsWith("§b中国地震台网 地震速报（正式测定）\n"));
         assertTrue(messages.get(1).contains("四川测试地区"));
     }
 

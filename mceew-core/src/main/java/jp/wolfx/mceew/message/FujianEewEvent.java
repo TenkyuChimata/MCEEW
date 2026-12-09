@@ -7,7 +7,7 @@ public final class FujianEewEvent extends RealtimeEewEvent {
     private final boolean finalReport;
 
     FujianEewEvent(JsonObject data) {
-        super(data, false);
+        super(data);
         finalReport = WolfxFields.flag(data, "isFinal", false);
     }
 

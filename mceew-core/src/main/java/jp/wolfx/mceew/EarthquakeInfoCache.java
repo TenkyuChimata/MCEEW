@@ -107,13 +107,13 @@ final class EarthquakeInfoCache {
 
         Snapshot(JsonObject data, JsonObject row, String outputFormat, boolean jma) {
             md5 = WolfxFields.text(data, "md5");
-            eventId = WolfxFields.text(row, "EventID");
-            String full = WolfxFields.text(row, "time_full");
-            rawTime = jma && !full.isEmpty() ? full : WolfxFields.text(row, "time");
+            eventId = WolfxFields.knownText(row, "EventID");
+            String full = WolfxFields.knownText(row, "time_full");
+            rawTime = jma && !full.isEmpty() ? full : WolfxFields.knownText(row, "time");
             if (rawTime.isEmpty() && eventId.isEmpty()) {
                 throw new IllegalArgumentException("Earthquake list head has no event or time");
             }
-            reportTime = jma ? "" : WolfxFields.text(row, "ReportTime");
+            reportTime = jma ? "" : WolfxFields.knownText(row, "ReportTime");
             if (!reportTime.isEmpty()) {
                 EarthquakeTimeFormatter.parse(reportTime, EarthquakeTimeFormatter.CHINA_TIME);
             }
@@ -128,12 +128,13 @@ final class EarthquakeInfoCache {
                         jma ? EarthquakeTimeFormatter.JMA_TIME : EarthquakeTimeFormatter.CHINA_TIME)
                         .atZone(ZoneId.of(jma ? "Asia/Tokyo" : "Asia/Shanghai"));
             }
-            region = WolfxFields.text(row, "location");
+            String location = WolfxFields.text(row, "location");
+            region = !jma && WolfxFields.isUnknown(location)
+                    ? WolfxFields.optionalString(row, "placeName") : location;
             magnitude = WolfxFields.text(row, "magnitude");
             latitude = WolfxFields.text(row, "latitude");
             longitude = WolfxFields.text(row, "longitude");
-            String rawDepth = WolfxFields.text(row, "depth");
-            depth = jma ? rawDepth : LegacyTextFormatter.depthKilometers(rawDepth);
+            depth = LegacyTextFormatter.depthKilometers(WolfxFields.text(row, "depth"));
             displayIntensity = jma ? LegacyTextFormatter.shindo(WolfxFields.text(row, "shindo"))
                     : LegacyTextFormatter.intensity(WolfxFields.text(row, "intensity"));
         }
@@ -156,11 +157,14 @@ final class EarthquakeInfoCache {
     }
 
     static final class JmaSnapshot extends Snapshot {
+        final String title;
         final String info;
         final String maxLpgm;
 
         JmaSnapshot(JsonObject data, JsonObject row, String outputFormat) {
             super(data, row, outputFormat, true);
+            String heading = WolfxFields.optionalString(row, "Title");
+            title = WolfxFields.isUnknown(heading) ? "地震情報" : heading;
             info = WolfxFields.text(row, "info");
             String level = WolfxFields.text(row, "max_lpgm");
             maxLpgm = level.matches("[0-4]") ? level : "";
@@ -169,7 +173,7 @@ final class EarthquakeInfoCache {
         @Override
         List<String> reportValues() {
             return List.of(identity(), rawTime, region, magnitude, depth, latitude, longitude,
-                    displayIntensity, info, maxLpgm);
+                    displayIntensity, title, info, maxLpgm);
         }
 
         @Override
@@ -177,7 +181,7 @@ final class EarthquakeInfoCache {
             return PlaceholderRenderer.render(template,
                     "%event_id%", eventId, "%origin_time%", displayTime(outputFormat), "%region%", region,
                     "%mag%", magnitude, "%depth%", depth, "%lat%", latitude, "%lon%", longitude,
-                    "%shindo%", displayIntensity, "%info%", info, "%max_lpgm%", maxLpgm);
+                    "%shindo%", displayIntensity, "%report_title%", title, "%info%", info, "%max_lpgm%", maxLpgm);
         }
     }
 
@@ -187,13 +191,17 @@ final class EarthquakeInfoCache {
         CencSnapshot(JsonObject data, JsonObject row, String outputFormat) {
             super(data, row, outputFormat, false);
             String kind = WolfxFields.text(row, "type");
-            type = "reviewed".equals(kind) ? "正式测定" : "automatic".equals(kind) ? "自动测定" : kind;
+            switch (kind) {
+                case "reviewed": case "正式测定": type = "正式测定"; break;
+                case "automatic": case "自动测定": type = "自动测定"; break;
+                default: type = "";
+            }
         }
 
         @Override
         List<String> reportValues() {
             return List.of(identity(), rawTime, region, magnitude, depth, latitude, longitude,
-                    displayIntensity, type);
+                    displayIntensity, type, reportTime);
         }
 
         @Override

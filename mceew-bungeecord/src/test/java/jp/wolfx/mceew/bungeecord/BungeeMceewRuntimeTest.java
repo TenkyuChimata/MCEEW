@@ -114,7 +114,7 @@ class BungeeMceewRuntimeTest {
         harness.runtime.processApplicationMessage(fixture("cenc_eqlist"));
 
         assertTrue(harness.runtime.latestJmaEarthquakeInformation().contains("能登半島沖"));
-        assertTrue(harness.runtime.latestJmaEarthquakeInformation().startsWith("§e地震情報"));
+        assertTrue(harness.runtime.latestJmaEarthquakeInformation().startsWith("§b気象庁 地震情報"));
         assertTrue(harness.runtime.latestCencEarthquakeInformation().contains("中国地震台网"));
         assertEquals(0, harness.connector.connectionCount(),
                 "cached info commands do not trigger WebSocket work");

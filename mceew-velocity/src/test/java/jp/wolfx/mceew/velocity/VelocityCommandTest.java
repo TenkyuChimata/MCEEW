@@ -113,9 +113,9 @@ class VelocityCommandTest {
 
         List<String> rendered = legacy(replies);
         assertEquals(2, rendered.size());
-        assertTrue(rendered.get(0).startsWith("§e地震情報\n"));
+        assertTrue(rendered.get(0).startsWith("§b気象庁 地震情報\n"));
         assertTrue(rendered.get(0).contains("更新震央"));
-        assertTrue(rendered.get(1).startsWith("§e中国地震台网 (正式测定)\n"));
+        assertTrue(rendered.get(1).startsWith("§b中国地震台网 地震速报（正式测定）\n"));
         assertTrue(rendered.get(1).contains("更新地区"));
         assertTrue(harness.environment.consoleMessages().isEmpty());
         assertEquals(bootstrapMessages,
@@ -200,7 +200,7 @@ class VelocityCommandTest {
         assertEquals(1, player.titles().size());
         assertEquals(1, player.sounds().size());
         assertTrue(LEGACY.serialize(player.messages().get(1))
-                .startsWith("§c緊急地震速報 (警報)"));
+                .startsWith("§c緊急地震速報（警報）"));
         assertEquals("§eWarning: This is an Earthquake Early Warning test.",
                 LEGACY.serialize(player.messages().get(2)));
         assertEquals(4, harness.environment.consoleMessages().size());

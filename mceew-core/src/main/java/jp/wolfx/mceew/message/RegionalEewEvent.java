@@ -25,11 +25,17 @@ public final class RegionalEewEvent extends RealtimeEewEvent {
     private final String maximumIntensity;
 
     RegionalEewEvent(JsonObject data, Source source) {
-        super(data, false);
+        super(data);
         this.source = source;
-        depth = WolfxFields.decimal(data, "Depth");
-        String intensity = WolfxFields.text(data, "MaxIntensity");
-        maximumIntensity = source == Source.CWA || intensity.isEmpty() ? intensity : roundIntensity(intensity);
+        depth = isCancelled() ? "" : WolfxFields.decimal(data, "Depth");
+        if (isCancelled()) {
+            maximumIntensity = "";
+        } else if (source == Source.CWA) {
+            maximumIntensity = WolfxFields.text(data, "MaxIntensity");
+        } else {
+            String intensity = WolfxFields.decimal(data, "MaxIntensity");
+            maximumIntensity = intensity.isEmpty() ? "" : roundIntensity(intensity);
+        }
     }
 
     private static String roundIntensity(String text) {
@@ -54,6 +60,11 @@ public final class RegionalEewEvent extends RealtimeEewEvent {
 
     public String getDepth() {
         return depth;
+    }
+
+    @Override
+    public boolean hasEstimate() {
+        return super.hasEstimate() || !WolfxFields.isUnknown(maximumIntensity);
     }
 
     public String getMaximumIntensity() {

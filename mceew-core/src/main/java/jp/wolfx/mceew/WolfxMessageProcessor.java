@@ -5,7 +5,6 @@ import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
-import jp.wolfx.mceew.message.JmaEewEvent;
 import jp.wolfx.mceew.message.RealtimeReportTracker;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.message.WolfxFields;
@@ -14,9 +13,6 @@ import jp.wolfx.mceew.notification.NotificationSource;
 
 /** Shared per-runtime source gates, sequence tracking and earthquake list state. */
 public class WolfxMessageProcessor {
-    private static final ZoneId TOKYO = ZoneId.of("Asia/Tokyo");
-    private static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
-
     @FunctionalInterface
     interface FreshnessEvaluator {
         boolean isFresh(String reportTime, String pattern, ZoneId zone);
@@ -198,16 +194,15 @@ public class WolfxMessageProcessor {
         String pattern = type == WolfxMessageRouter.MessageType.JMA_EEW
                 ? EarthquakeTimeFormatter.JMA_TIME
                 : EarthquakeTimeFormatter.CHINA_TIME;
-        ZoneId zone = type == WolfxMessageRouter.MessageType.JMA_EEW ? TOKYO : SHANGHAI;
+        ZoneId zone = EarthquakeTimeFormatter.sourceZone(event.notificationSource());
         if (!freshnessEvaluator.isFresh(event.getReportTime(), pattern, zone)) {
             return result(type, Outcome.STALE_REALTIME, null, null);
         }
-        boolean cancellation = event instanceof JmaEewEvent && ((JmaEewEvent) event).isCancelled();
-        if (!cancellation || !event.getOriginTime().isEmpty()) {
+        if (!event.isCancelled() && !event.getOriginTime().isEmpty()) {
             EarthquakeTimeFormatter.parse(event.getOriginTime(), pattern);
         }
-        if (!cancellation && event.getRegion().isEmpty() && event.getMagnitude().isEmpty()) {
-            throw new IllegalArgumentException("EEW report contains no hypocenter or magnitude");
+        if (!event.isCancelled() && !event.hasEstimate()) {
+            throw new IllegalArgumentException("EEW report contains no earthquake estimate");
         }
         if (!reports.accept(type, event)) {
             return result(type, Outcome.IGNORED, null, null);

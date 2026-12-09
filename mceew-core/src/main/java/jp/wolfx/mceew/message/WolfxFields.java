@@ -22,12 +22,33 @@ public final class WolfxFields {
         return primitive.getAsString().trim();
     }
 
-    static String decimal(JsonObject data, String key) {
+    /** Ancillary labels may be absent without invalidating the bulletin. */
+    public static String optionalString(JsonObject data, String key) {
+        JsonElement value = data.get(key);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+                ? value.getAsString().trim() : "";
+    }
+
+    public static String knownText(JsonObject data, String key) {
         String value = text(data, key);
-        if (!value.isEmpty()) {
-            new BigDecimal(value);
-        }
+        return isUnknown(value) ? "" : value;
+    }
+
+    static String decimal(JsonObject data, String key) {
+        String value = knownText(data, key);
+        if (!value.isEmpty()) new BigDecimal(value);
         return value;
+    }
+
+    public static boolean isUnknown(String value) {
+        if (value == null) return true;
+        switch (value.trim()) {
+            case "": case "-": case "--": case "---": case "—": case "-.-": case "///": case "//////":
+            case "不明": case "未知": case "null":
+                return true;
+            default:
+                return false;
+        }
     }
 
     static boolean flag(JsonObject data, String key, boolean fallback) {

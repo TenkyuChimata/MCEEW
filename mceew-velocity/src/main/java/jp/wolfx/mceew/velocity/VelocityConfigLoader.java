@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
+import jp.wolfx.mceew.format.PreviousMessageDefaults;
 import jp.wolfx.mceew.notification.NotificationProfile;
 import jp.wolfx.mceew.notification.NotificationSource;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -511,6 +512,7 @@ final class VelocityConfigLoader {
             String path
     ) throws VelocityConfigException {
         Object value = user.containsKey(key) ? user.get(key) : fallback.get(key);
+        if (PreviousMessageDefaults.matches(path, value)) value = fallback.get(key);
         if (!(value instanceof String)) {
             throw new VelocityConfigException(path + " must be a string");
         }

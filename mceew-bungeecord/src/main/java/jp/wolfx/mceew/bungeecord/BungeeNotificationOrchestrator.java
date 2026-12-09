@@ -77,14 +77,14 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
                         NotificationSource.CENC_EEW,
                         "2025-09-12 05:50:58", "2025-09-12 05:50:58", "1",
                         "33.002", "102.89", "四川阿坝州红原县", "4.4", "5km",
-                        LegacyTextFormatter.intensity("6.1"));
+                        LegacyTextFormatter.intensity("6"));
                 break;
             case "cq":
                 event = testRegional(
                         NotificationSource.CHONGQING_EEW,
                         "2026-08-07 13:08:30", "2026-08-07 13:08:30", "1",
                         "28.517", "104.673", "四川宜宾市高县", "4.8", "4km",
-                        LegacyTextFormatter.intensity("6.6"));
+                        LegacyTextFormatter.intensity("7"));
                 break;
             default:
                 throw new IllegalArgumentException("Unknown test source: " + sourceKey);
@@ -128,7 +128,7 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
             String intensity
     ) {
         NotificationProfile profile = profile(source);
-        String originTime = formatTime(CHINA_TIME_PATTERN, "Asia/Shanghai", rawOriginTime);
+        String originTime = formatTime(CHINA_TIME_PATTERN, EarthquakeTimeFormatter.sourceZone(source).getId(), rawOriginTime);
         return deferred(source, channels -> NotificationIntentFactory.regional(
                 source, reportTime, originTime, reportNumber, latitude, longitude,
                 region, magnitude, depth, intensity,
@@ -142,7 +142,7 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
         return deferred(NotificationSource.FUJIAN_EEW,
                 channels -> NotificationIntentFactory.fujian(
                         "2024-02-29 13:27:40", originTime, "4", "23.47", "120.26",
-                        "台湾嘉义县", "4.4", "最終報",
+                        "台湾嘉义县", "4.4", LegacyTextFormatter.finalReportType(true),
                         channels.broadcast(), channels.title(), false, profile));
     }
 

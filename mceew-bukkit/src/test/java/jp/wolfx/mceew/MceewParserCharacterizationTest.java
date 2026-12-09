@@ -14,41 +14,34 @@ class MceewParserCharacterizationTest {
     @Test
     void canonicalRealtimePayloadsProduceCurrentGoldenNotifications() {
         assertRealtimeGolden("jma_eew",
-                "§c緊急地震速報 (警報) | 第46報 最終報\n"
-                        + " §e2024年01月01日 16時10分08秒 §f発生\n"
-                        + " §f震央: §e能登半島沖 (北緯: §e37.6度 東経: §e137.2度)\n"
-                        + " §fマグニチュード: §e7.4\n §f深さ: §e10km\n"
-                        + " §f最大震度: §r§d7\n §f更新時間: §e%s",
-                "§c緊急地震速報 (警報) 最終報", "§e能登半島沖で震度§d7§eの地震");
+                "§c緊急地震速報（警報） 最終報 第46報\n§f最大予測震度 §d7\n"
+                        + "§e能登半島沖　§fマグニチュード §e7.4　§f深さ §e10km\n"
+                        + "§f発生（JST） 2024-01-01 16:10:08\n§f発表（JST） %s",
+                "§c緊急地震速報（警報） 最終報", "§e能登半島沖　§f最大予測震度 §d7");
         assertRealtimeGolden("sc_eew",
-                "§c四川地震预警 | 第1报\n §e2024年02月28日 21時23分30秒 §f发生\n"
-                        + " §f震中: §e四川雅安市汉源县 (北纬: §e29.3度 东经: §e102.82度)\n"
-                        + " §f震级: §e3.3\n §f深度: §e10km\n §f最大烈度: §r§a5\n"
-                        + " §f更新时间: §e%s",
-                "§c四川地震预警", "§e四川雅安市汉源县发生烈度§a5§e的地震");
+                "§c四川地震预警 第1报\n§f预估最大烈度 §a5度\n"
+                        + "§f震中 §e四川雅安市汉源县　§f震级 §e3.3　§f深度 §e10km\n"
+                        + "§f发震（UTC+8） 2024-02-28 21:23:30\n§f发布（UTC+8） %s",
+                "§c四川地震预警", "§e四川雅安市汉源县　§f预估最大烈度 §a5度");
         assertRealtimeGolden("fj_eew",
-                "§c福建地震預警 | 第4報 最終報\n §e2024年02月29日 13時26分28秒 §f發生\n"
-                        + " §f震央: §e台湾嘉义县 (北緯: §e23.47度 東經: §e120.26度)\n"
-                        + " §f規模: §e4.4\n §f更新時間: §e%s",
-                "§c福建地震預警", "§e台湾嘉义县发生震级4.4地震");
+                "§c福建地震预警 最终报 第4报\n§f震中 §e台湾嘉义县　§f预估震级 §e4.4\n"
+                        + "§f发震（UTC+8） 2024-02-29 13:26:28\n§f发布（UTC+8） %s",
+                "§c福建地震预警 最终报", "§e台湾嘉义县　§f预估震级 §e4.4");
         assertRealtimeGolden("cwa_eew",
-                "§c台灣地震預警 | 第2報\n §e2024年04月03日 07時58分10秒 §f發生\n"
-                        + " §f震央: §e花蓮縣壽豐鄉 (北緯: §e23.89度 東經: §e121.56度)\n"
-                        + " §f規模: §e6.8\n §f深度: §e20km\n §f最大震度: §r§c6弱\n"
-                        + " §f更新時間: §e%s",
-                "§c台灣地震預警", "§e花蓮縣壽豐鄉发生芮氏規模6.8地震");
+                "§c中央氣象署 地震預警 第2報\n§f預估最大震度 §c6弱\n"
+                        + "§e花蓮縣壽豐鄉　§f規模 §e6.8　§f深度 §e20km\n"
+                        + "§f發震（UTC+8） 2024-04-03 07:58:10\n§f發布（UTC+8） %s",
+                "§c中央氣象署 地震預警", "§e花蓮縣壽豐鄉　§f預估最大震度 §c6弱");
         assertRealtimeGolden("cenc_eew",
-                "§c中国地震台网地震预警 | 第1报\n §e2025年09月12日 05時50分58秒 §f发生\n"
-                        + " §f震中: §e四川阿坝州红原县 (北纬: §e33.002度 东经: §e102.89度)\n"
-                        + " §f震级: §e4.4\n §f深度: §e5km\n §f最大烈度: §r§26\n"
-                        + " §f更新时间: §e%s",
-                "§c中国地震台网地震预警", "§e四川阿坝州红原县发生震级4.4地震");
+                "§c中国地震台网地震预警 第1报\n§f预估最大烈度 §26度\n"
+                        + "§f震中 §e四川阿坝州红原县　§f震级 §e4.4　§f深度 §e5km\n"
+                        + "§f发震（UTC+8） 2025-09-12 05:50:58\n§f发布（UTC+8） %s",
+                "§c中国地震台网地震预警", "§e四川阿坝州红原县　§f预估最大烈度 §26度");
         assertRealtimeGolden("cq_eew",
-                "§c重庆地震预警 | 第1报\n §e2026年08月07日 13時08分30秒 §f发生\n"
-                        + " §f震中: §e四川宜宾市高县 (北纬: §e28.517度 东经: §e104.673度)\n"
-                        + " §f震级: §e4.8\n §f深度: §e4km\n §f最大烈度: §r§e7\n"
-                        + " §f更新时间: §e%s",
-                "§c重庆地震预警", "§e四川宜宾市高县发生震级4.8地震");
+                "§c重庆地震预警 第1报\n§f预估最大烈度 §e7度\n"
+                        + "§f震中 §e四川宜宾市高县　§f震级 §e4.8　§f深度 §e4km\n"
+                        + "§f发震（UTC+8） 2026-08-07 13:08:30\n§f发布（UTC+8） %s",
+                "§c重庆地震预警", "§e四川宜宾市高县　§f预估最大烈度 §e7度");
     }
 
     @Test
@@ -57,17 +50,16 @@ class MceewParserCharacterizationTest {
         payload.addProperty("Title", "緊急地震速報（予報）");
         payload.addProperty("isFinal", false);
         assertPayloadGolden(payload.toString(),
-                "§e緊急地震速報 (予報) | 第46報 \n"
-                        + " §e2024年01月01日 16時10分08秒 §f発生\n"
-                        + " §f震央: §e能登半島沖 (北緯: §e37.6度 東経: §e137.2度)\n"
-                        + " §fマグニチュード: §e7.4\n §f深さ: §e10km\n"
-                        + " §f最大震度: §r§d7\n §f更新時間: §e%s",
-                "§e緊急地震速報 (予報) ", "§e能登半島沖で震度§d7§eの地震");
+                "§e緊急地震速報（予報） 第46報\n§f最大予測震度 §d7\n"
+                        + "§e能登半島沖　§fマグニチュード §e7.4　§f深さ §e10km\n"
+                        + "§f発生（JST） 2024-01-01 16:10:08\n§f発表（JST） %s",
+                "§e緊急地震速報（予報）", "§e能登半島沖　§f最大予測震度 §d7");
     }
 
     @Test
     void compactTemplatesExposeEveryCurrentRealtimeParserValue() {
         YamlConfiguration config = MceewCharacterizationSupport.defaultConfiguration();
+        config.set("time_format", "yyyy年MM月dd日 HH時mm分ss秒");
         String jma = "%flag%|%report_time%|%origin_time%|%num%|%lat%|%lon%|%region%|%mag%|%depth%|%shindo%|%type%";
         config.set("Message.Alert.broadcast", jma);
         config.set("Message.Forecast.broadcast", jma);
@@ -84,7 +76,7 @@ class MceewParserCharacterizationTest {
         assertCompact(config, "sc_eew",
                 "%s|2024年02月28日 21時23分30秒|1|29.3|102.82|四川雅安市汉源县|3.3|10km|§a5");
         assertCompact(config, "fj_eew",
-                "%s|2024年02月29日 13時26分28秒|4|23.47|120.26|台湾嘉义县|4.4|最終報");
+                "%s|2024年02月29日 13時26分28秒|4|23.47|120.26|台湾嘉义县|4.4|最终报");
         assertCompact(config, "cwa_eew",
                 "%s|2024年04月03日 07時58分10秒|2|23.89|121.56|花蓮縣壽豐鄉|6.8|20km|§c6弱");
         assertCompact(config, "cenc_eew",
@@ -102,6 +94,22 @@ class MceewParserCharacterizationTest {
         assertJmaType("緊急地震速報（予報）", false, true, false, false, "予報|仮定震源|");
         assertJmaType("緊急地震速報（予報）", false, true, true, false, "予報|仮定震源 (最終報)|");
         assertJmaType("緊急地震速報（警報）", true, true, true, true, "警報|訓練 (取消)|");
+    }
+
+    @Test
+    void cancellationDefaultsWithdrawEstimatesFromChatTitleAndSubtitle() {
+        JsonObject cancel = freshObject("jma_eew");
+        cancel.addProperty("isCancel", true);
+        cancel.addProperty("isTraining", true);
+        cancel.addProperty("isAssumption", true);
+        cancel.remove("Serial");
+        assertPayloadGolden(cancel.toString(), "§7緊急地震速報（警報） 訓練 (取消)\n§e能登半島沖\n§f発表（JST） %s",
+                "§7緊急地震速報（警報） 訓練 (取消)", "§e能登半島沖");
+
+        JsonObject cwa = freshObject("cwa_eew");
+        cwa.addProperty("isCancel", true);
+        assertPayloadGolden(cwa.toString(), "§7中央氣象署 地震預警 取消 第2報\n§e花蓮縣壽豐鄉\n§f發布（UTC+8） %s",
+                "§7中央氣象署 地震預警 取消", "§e花蓮縣壽豐鄉");
     }
 
     @Test
@@ -131,23 +139,53 @@ class MceewParserCharacterizationTest {
         harness.route(cenc.toString());
         jma.addProperty("md5", "11111111111111111111111111111111");
         jma.getAsJsonObject("No1").addProperty("max_lpgm", "0");
+        jma.getAsJsonObject("No1").addProperty("Title", "震源・震度情報");
+        cenc.getAsJsonObject("No1").addProperty("ReportTime", "2026-08-09 12:40:03");
         cenc.addProperty("md5", "22222222222222222222222222222222");
         cenc.getAsJsonObject("No1").addProperty("type", "reviewed");
         harness.route(jma.toString());
         harness.route(cenc.toString());
 
-        assertEquals("§e地震情報\n §e2024年01月01日 16時10分08秒 §f発生\n"
-                        + " §f震央: §e能登半島沖 (北緯: §e37.6度 東経: §e137.2度)\n"
-                        + " §fマグニチュード: §e7.4\n §f深さ: §e10km\n §f最大震度: §r§d7\n"
-                        + " §f気象庁コメント: §e津波警報等（大津波警報・津波警報あるいは津波注意報）を発表中",
+        assertEquals("§b気象庁 震源・震度情報\n§f最大震度（観測） §d7\n§f最大長周期地震動階級 §e0\n"
+                        + "§e能登半島沖　§fマグニチュード §e7.4　§f深さ §e10km\n"
+                        + "§f時刻（JST） 2024-01-01 16:10:08\n"
+                        + "§f気象庁コメント §e津波警報等（大津波警報・津波警報あるいは津波注意報）を発表中",
                 harness.console.get(0));
-        assertEquals("§e中国地震台网 (正式测定)\n §e2026年08月09日 12時34分56秒 §f发生\n"
-                        + " §f震中: §e四川测试地区 (北纬: §e30.1度 东经: §e120.2度)\n"
-                        + " §f震级: §e5.2\n §f深度: §e10km\n §f最大烈度: §r§26",
+        assertEquals("§b中国地震台网 地震速报（正式测定）\n"
+                        + "§f震中 §e四川测试地区　§f震级 §e5.2　§f深度 §e10km\n§f参考最大烈度 §26度\n"
+                        + "§f发震（UTC+8） 2026-08-09 12:34:56\n§f发布（UTC+8） 2026-08-09 12:40:03",
                 harness.console.get(1));
         assertEquals(harness.console, harness.player.chat);
         assertTrue(harness.player.titles.isEmpty());
         assertTrue(harness.player.sounds.isEmpty());
+    }
+
+    @Test
+    void sparseListHeadsProduceOnlyAvailableLinesInInfoCommands() {
+        MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
+        JsonObject jma = MceewCharacterizationSupport.fixture("jma_eqlist");
+        JsonObject jmaHead = new JsonObject();
+        jmaHead.addProperty("EventID", "20261209054200");
+        jmaHead.addProperty("Title", "震度速報");
+        jmaHead.addProperty("location", "震源 調査中");
+        jmaHead.addProperty("magnitude", "-.-");
+        jmaHead.addProperty("max_lpgm", "");
+        jmaHead.addProperty("time", "2026/12/09 05:41");
+        jma.add("No1", jmaHead);
+        harness.route(jma.toString());
+        assertEquals("§b気象庁 震度速報\n§e震源 調査中\n§f時刻（JST） 2026/12/09 05:41",
+                harness.runtime.earthquakeInfo(false));
+
+        JsonObject cenc = MceewCharacterizationSupport.fixture("cenc_eqlist");
+        JsonObject cencHead = new JsonObject();
+        cencHead.addProperty("EventID", "e1");
+        cencHead.addProperty("placeName", "四川测试地区");
+        cencHead.addProperty("type", "unknown");
+        cencHead.addProperty("ReportTime", "未知");
+        cencHead.addProperty("intensity", "--");
+        cenc.add("No1", cencHead);
+        harness.route(cenc.toString());
+        assertEquals("§b中国地震台网 地震速报\n§f震中 §e四川测试地区", harness.runtime.earthquakeInfo(true));
     }
 
     private static void assertRealtimeGolden(

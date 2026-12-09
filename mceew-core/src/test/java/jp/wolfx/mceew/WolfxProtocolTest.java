@@ -32,7 +32,7 @@ class WolfxProtocolTest {
             frame.addProperty("ReportNum", 2);
             if ("fj_eew".equals(feed)) {
                 frame.addProperty("isFinal", true);
-                assertEquals("最終報", render(fresh(frame), "%type%"));
+                assertEquals("最终报", render(fresh(frame), "%type%"));
             } else {
                 frame.add("Depth", null);
                 assertEquals("不明", render(fresh(frame), "%depth%"));
@@ -100,6 +100,50 @@ class WolfxProtocolTest {
     }
 
     @Test
+    void forecastAreasAndChangesSurviveAnIntensityOnlyJmaReport() throws IOException {
+        JsonObject update = fixture("forecast_update");
+        update.remove("Hypocenter");
+        update.remove("Magnitude");
+        update.remove("Magunitude");
+        update.remove("OriginTime");
+        update.getAsJsonArray("WarnArea").add(update.getAsJsonArray("WarnArea").get(0).deepCopy());
+        update.getAsJsonObject("MaxIntChange").addProperty("String", "最大予測震度が大きくなった");
+        assertEquals("静岡県西部||最大予測震度が大きくなった|§a4", render(fresh(update),
+                "%forecast_areas%|%warn_areas%|%intensity_change%|%shindo%{? 発生 %origin_time%}"));
+        assertEquals("", render(fresh(fixture("level_method")), "%intensity_change%"));
+    }
+
+    @Test
+    void cwaHttpSampleAndSparseCancellationShareTheFeedIdAfterAnOriginRevision() throws IOException {
+        JsonObject first = fixture("cwa_eew");
+        assertEquals("宜蘭縣南澳鄉|4.6|40.0km|§b2", render(fresh(first), "%region%|%mag%|%depth%|%shindo%"));
+        JsonObject update = first.deepCopy();
+        update.addProperty("OriginTime", "2026-12-02 20:03:38");
+        update.addProperty("ReportNum", 2);
+        fresh(update);
+        JsonObject cancel = update.deepCopy();
+        cancel.addProperty("isCancel", true);
+        cancel.remove("ReportNum");
+        cancel.remove("OriginTime");
+        assertEquals("§7取消 宜蘭縣南澳鄉", render(fresh(cancel),
+                "%status_color%%type% %region%{? 第%num%報}{? M%mag%}{? %lat%,%lon%}{? %depth%}{? %shindo%}"));
+        assertEquals(Outcome.IGNORED, send(cancel));
+        assertEquals(Outcome.IGNORED, send(first));
+        update.addProperty("ReportNum", 3);
+        assertEquals(Outcome.IGNORED, send(update));
+        update.addProperty("ID", 1150089);
+        assertEquals(Outcome.FRESH_REALTIME, send(update));
+    }
+
+    @Test
+    void legacyJmaCancelCategoryWithdrawsThePreviousValuesWhenTheFlagIsAbsent() throws IOException {
+        JsonObject cancel = fixture("cancelled");
+        cancel.remove("isCancel");
+        assertEquals("§7取消", render(fresh(cancel), "%status_color%%type%{? %shindo%}{? M%mag%}{? %depth%}"));
+        assertEquals(Outcome.IGNORED, send(cancel));
+    }
+
+    @Test
     void malformedReportDoesNotConsumeAValidSequenceAndLegacyMagnitudeIsReadable() throws IOException {
         JsonObject frame = fixture("sc_eew");
         frame.addProperty("ReportNum", 1.5);
@@ -153,6 +197,30 @@ class WolfxProtocolTest {
         list.addProperty("md5", "4".repeat(32));
         assertEquals(Outcome.CACHE_UNCHANGED, send(list));
         assertEquals(list.getAsJsonObject("No2").get("EventID").getAsString(), latestJma("%event_id%"));
+    }
+
+    @Test
+    void officialTitleAndIssueTimeOnlyCorrectionsRefreshTheDisplayedHead() throws IOException {
+        JsonObject jma = fixture("jma_eqlist");
+        assertEquals(Outcome.CACHE_FIRST_VALUE, send(jma));
+        jma.getAsJsonObject("No1").addProperty("Title", "遠地地震に関する情報");
+        jma.addProperty("md5", "3".repeat(32));
+        assertEquals(Outcome.CACHE_CHANGED, send(jma));
+        assertEquals("遠地地震に関する情報", latestJma("%report_title%{? 階級 %max_lpgm%}"));
+
+        JsonObject cenc = fixture("cenc_eqlist");
+        JsonObject head = cenc.getAsJsonObject("No1");
+        head.remove("location");
+        head.addProperty("depth", "15km");
+        head.addProperty("intensity", "未知");
+        assertEquals(Outcome.CACHE_FIRST_VALUE, send(cenc));
+        head.addProperty("ReportTime", "2026-12-08 15:37:01");
+        cenc.addProperty("md5", "3".repeat(32));
+        assertEquals(Outcome.CACHE_CHANGED, send(cenc));
+        assertEquals("甘肃甘南州迭部县 15km 2026-12-08 15:37:01",
+                processor.latestCencEarthquakeList().orElseThrow()
+                        .render("%region% %depth% %report_time%{? 烈度 %shindo%度}"));
+        assertEquals(Outcome.CACHE_UNCHANGED, send(cenc));
     }
 
     @Test
@@ -217,7 +285,7 @@ class WolfxProtocolTest {
         try (InputStream stream = WolfxProtocolTest.class.getResourceAsStream("/wolfx/" + name + ".json")) {
             assertNotNull(stream);
             JsonObject data = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
-            if (!data.has("type")) data.addProperty("type", "jma_eew");
+            if (!data.has("type")) data.addProperty("type", name.equals("cwa_eew") ? name : "jma_eew");
             return data;
         }
     }
