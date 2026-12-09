@@ -1,4 +1,4 @@
-package jp.wolfx.mceew.velocity;
+package jp.wolfx.mceew.testing;
 
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
@@ -10,15 +10,15 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicInteger;
 import jp.wolfx.mceew.websocket.WebSocketConnectionManager;
 
-final class TestWebSocketSupport {
+public final class TestWebSocketSupport {
     private TestWebSocketSupport() {
     }
 
-    static final class RecordingConnector implements WebSocketConnectionManager.Connector {
+    public static final class RecordingConnector implements WebSocketConnectionManager.Connector {
         private final boolean autoOpen;
         private final List<Attempt> attempts = new ArrayList<>();
 
-        RecordingConnector(boolean autoOpen) {
+        public RecordingConnector(boolean autoOpen) {
             this.autoOpen = autoOpen;
         }
 
@@ -32,20 +32,16 @@ final class TestWebSocketSupport {
             return attempt.connection;
         }
 
-        int connectionCount() {
+        public int connectionCount() {
             return attempts.size();
         }
 
-        Attempt attempt(int index) {
+        public Attempt attempt(int index) {
             return attempts.get(index);
-        }
-
-        List<Attempt> attempts() {
-            return Collections.unmodifiableList(attempts);
         }
     }
 
-    static final class Attempt {
+    public static final class Attempt {
         private final WebSocket.Listener listener;
         private final RecordingWebSocket socket;
         private final CompletableFuture<WebSocket> connection = new CompletableFuture<>();
@@ -56,7 +52,7 @@ final class TestWebSocketSupport {
             this.socket = socket;
         }
 
-        void open() {
+        public void open() {
             if (opened) {
                 return;
             }
@@ -65,21 +61,28 @@ final class TestWebSocketSupport {
             connection.complete(socket);
         }
 
-        void closeFromPeer(int statusCode, String reason) {
+        public void closeFromPeer(int statusCode, String reason) {
             CompletionStage<?> completion = listener.onClose(socket, statusCode, reason);
             completion.toCompletableFuture().join();
         }
 
-        void message(String payload) {
+        public void message(String payload) {
             listener.onText(socket, payload, true).toCompletableFuture().join();
         }
 
-        RecordingWebSocket socket() {
+        public void fragment(String payload, int split) {
+            listener.onText(socket, payload.substring(0, split), false)
+                    .toCompletableFuture().join();
+            listener.onText(socket, payload.substring(split), true)
+                    .toCompletableFuture().join();
+        }
+
+        public RecordingWebSocket socket() {
             return socket;
         }
     }
 
-    static final class RecordingWebSocket implements WebSocket {
+    public static final class RecordingWebSocket implements WebSocket {
         private final WebSocket.Listener listener;
         private final List<String> textMessages = new ArrayList<>();
         private final AtomicInteger closeCalls = new AtomicInteger();
@@ -143,19 +146,19 @@ final class TestWebSocketSupport {
             aborted = true;
         }
 
-        List<String> textMessages() {
+        public List<String> textMessages() {
             return Collections.unmodifiableList(textMessages);
         }
 
-        int closeCalls() {
+        public int closeCalls() {
             return closeCalls.get();
         }
 
-        int requestCalls() {
+        public int requestCalls() {
             return requestCalls.get();
         }
 
-        boolean aborted() {
+        public boolean aborted() {
             return aborted;
         }
     }

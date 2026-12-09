@@ -7,13 +7,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -24,9 +20,9 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
+import jp.wolfx.mceew.testing.WolfxFixtures;
 
 final class MceewCharacterizationSupport {
-    private static final String FIXTURE_ROOT = "websocket/current-schema/";
     private static final String PROJECT_VERSION_PROPERTY = "mceew.project.version";
 
     private MceewCharacterizationSupport() {
@@ -41,30 +37,11 @@ final class MceewCharacterizationSupport {
     }
 
     static JsonObject fixture(String name) {
-        String path = FIXTURE_ROOT + name + ".json";
-        try (InputStream input = MceewCharacterizationSupport.class
-                .getClassLoader().getResourceAsStream(path)) {
-            if (input == null) {
-                throw new IllegalStateException("Fixture not found: " + path);
-            }
-            return JsonParser.parseString(
-                    new String(input.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
-        } catch (IOException error) {
-            throw new IllegalStateException("Unable to read fixture " + path, error);
-        }
+        return JsonParser.parseString(WolfxFixtures.fixture(name)).getAsJsonObject();
     }
 
     static String freshPayload(String name) {
-        JsonObject payload = fixture(name);
-        if (payload.has("AnnouncedTime")) {
-            payload.addProperty("AnnouncedTime", ZonedDateTime.now(ZoneId.of("Asia/Tokyo"))
-                    .format(DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")));
-        }
-        if (payload.has("ReportTime")) {
-            payload.addProperty("ReportTime", ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
-                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-        }
-        return payload.toString();
+        return WolfxFixtures.currentReport(name).toString();
     }
 
     static YamlConfiguration defaultConfiguration() {

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-  echo "Usage: $0 <MCEEW-BungeeCord.jar> <proxy.jar> <runtime-label>"
+if (( $# < 3 || $# > 4 )) || [[ $# == 4 && $4 != --invalid-metrics-config ]]; then
+  echo "Usage: $0 <MCEEW-BungeeCord.jar> <proxy.jar> <runtime-label> [--invalid-metrics-config]"
   exit 2
 fi
 
@@ -34,6 +34,11 @@ logSentData: false
 logResponseStatusText: false
 EOF
 
+# Exercise a real metrics startup failure once, then verify that commands and reload still work.
+if [[ ${4:-} == --invalid-metrics-config ]]; then
+  echo 'invalid: [' >> "$runtime/plugins/bStats/config.yml"
+fi
+
 # Disable optional proxy modules through the proxy's own supported modules.yml.
 # The MCEEW smoke exercises only the plugin and avoids unrelated module downloads.
 printf 'version: 2\nmodules: []\n' > "$runtime/modules.yml"
@@ -46,6 +51,7 @@ set -o pipefail
   echo 'eew reload'; sleep 2; echo end) | \
   timeout 30s java -jar proxy.jar 2>&1 | tee runtime.log
 
+grep -F 'Listening on /127.0.0.1:' runtime.log
 grep -F "Loaded plugin MCEEW version $expected_version" runtime.log
 grep -F "Enabled plugin MCEEW version $expected_version" runtime.log
 grep -F "MCEEW BungeeCord $expected_version platform shell initialized." runtime.log
@@ -58,6 +64,17 @@ grep -F 'MCEEW BungeeCord platform shell shut down.' runtime.log
 grep -Fx 'platform_config_version: 1' plugins/MCEEW/config.yml
 grep -Fx '  enabled: false' plugins/MCEEW/config.yml
 grep -Fx 'enabled: false' plugins/bStats/config.yml
+
+if [[ ${4:-} == --invalid-metrics-config ]]; then
+  awk '
+    /MCEEW BungeeCord bStats metrics could not be initialized/ { warnings++ }
+    /MCEEW BungeeCord operational runtime is disabled by configuration/ && warnings != 1 { exit 1 }
+    END { if (warnings != 1) exit 1 }
+  ' runtime.log
+elif grep -Fq 'MCEEW BungeeCord bStats metrics could not be initialized' runtime.log; then
+  echo "$runtime_label failed to initialize metrics with a valid configuration." >&2
+  exit 1
+fi
 
 if grep -Fq 'Connected to WebSocket API.' runtime.log; then
   echo "$runtime_label unexpectedly opened the Wolfx WebSocket."

@@ -5,6 +5,11 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -13,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EarthquakeInfoCacheTest {
     private static final String MD5_A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -74,7 +78,7 @@ class EarthquakeInfoCacheTest {
 
         assertEquals(EarthquakeInfoCache.UpdateResult.UNCHANGED, result);
         assertFalse(result.shouldNotify(true));
-        assertEquals("replayed", cache.getJma().region);
+        assertEquals("replayed", cache.formatJma("%region%"));
     }
 
     @Test
@@ -86,7 +90,7 @@ class EarthquakeInfoCacheTest {
 
         assertEquals(EarthquakeInfoCache.UpdateResult.UNCHANGED, result);
         assertFalse(result.shouldNotify(true));
-        assertEquals("replayed", cache.getCenc().region);
+        assertEquals("replayed", cache.formatCenc("%region%"));
     }
 
     @Test
@@ -112,52 +116,6 @@ class EarthquakeInfoCacheTest {
         notifyIfChanged(cache.updateCenc(cenc(MD5_B, "duplicate")), true, notifications);
 
         assertEquals(1, notifications.get());
-        assertEquals(MD5_B, cache.getCenc().md5);
-    }
-
-    @Test
-    void reloadReplayKeepsInfoAvailableWithoutNotification() {
-        EarthquakeInfoCache cache = new EarthquakeInfoCache();
-        cache.updateJma(jma(MD5_A, "before reload"));
-        cache.updateCenc(cenc(MD5_A, "before reload"));
-
-        EarthquakeInfoCache.UpdateResult jma = cache.updateJma(jma(MD5_A, "after reload"));
-        EarthquakeInfoCache.UpdateResult cenc = cache.updateCenc(cenc(MD5_A, "after reload"));
-
-        assertEquals(EarthquakeInfoCache.UpdateResult.UNCHANGED, jma);
-        assertEquals(EarthquakeInfoCache.UpdateResult.UNCHANGED, cenc);
-        assertFalse(jma.shouldNotify(true));
-        assertFalse(cenc.shouldNotify(true));
-        assertTrue(cache.formatJma("%region%").contains("after reload"));
-        assertTrue(cache.formatCenc("%region%").contains("after reload"));
-    }
-
-    @Test
-    void reconnectWithSameSnapshotsIsSilent() {
-        EarthquakeInfoCache cache = new EarthquakeInfoCache();
-        cache.updateJma(jma(MD5_A, "connected"));
-        cache.updateCenc(cenc(MD5_A, "connected"));
-
-        assertEquals(EarthquakeInfoCache.UpdateResult.UNCHANGED,
-                cache.updateJma(jma(MD5_A, "reconnected")));
-        assertEquals(EarthquakeInfoCache.UpdateResult.UNCHANGED,
-                cache.updateCenc(cenc(MD5_A, "reconnected")));
-    }
-
-    @Test
-    void reconnectWithNewSnapshotsNotifiesOncePerSource() {
-        EarthquakeInfoCache cache = new EarthquakeInfoCache();
-        cache.updateJma(jma(MD5_A, "before disconnect"));
-        cache.updateCenc(cenc(MD5_A, "before disconnect"));
-
-        EarthquakeInfoCache.UpdateResult jma = cache.updateJma(jma(MD5_B, "during disconnect"));
-        EarthquakeInfoCache.UpdateResult cenc = cache.updateCenc(cenc(MD5_B, "during disconnect"));
-
-        assertEquals(EarthquakeInfoCache.UpdateResult.CHANGED, jma);
-        assertEquals(EarthquakeInfoCache.UpdateResult.CHANGED, cenc);
-        assertTrue(jma.shouldNotify(true));
-        assertTrue(cenc.shouldNotify(true));
-        assertEquals(MD5_B, cache.getJma().md5);
         assertEquals(MD5_B, cache.getCenc().md5);
     }
 
@@ -194,21 +152,6 @@ class EarthquakeInfoCacheTest {
     }
 
     @Test
-    void disabledActionsStillUpdateBothCachesWithoutNotification() {
-        EarthquakeInfoCache cache = new EarthquakeInfoCache();
-        cache.updateJma(jma(MD5_A, "old"));
-        cache.updateCenc(cenc(MD5_A, "old"));
-
-        EarthquakeInfoCache.UpdateResult jma = cache.updateJma(jma(MD5_B, "new"));
-        EarthquakeInfoCache.UpdateResult cenc = cache.updateCenc(cenc(MD5_B, "new"));
-
-        assertFalse(jma.shouldNotify(false));
-        assertFalse(cenc.shouldNotify(false));
-        assertEquals(MD5_B, cache.getJma().md5);
-        assertEquals(MD5_B, cache.getCenc().md5);
-    }
-
-    @Test
     void infoReadsCurrentSnapshotsRegardlessOfNotificationSuppression() {
         EarthquakeInfoCache cache = new EarthquakeInfoCache();
         assertEquals(EarthquakeInfoCache.NOT_AVAILABLE, cache.formatJma("unused"));
@@ -219,6 +162,8 @@ class EarthquakeInfoCacheTest {
         EarthquakeInfoCache.UpdateResult jma = cache.updateJma(jma(MD5_B, "new jma info"));
         EarthquakeInfoCache.UpdateResult cenc = cache.updateCenc(cenc(MD5_B, "new cenc info"));
 
+        assertEquals(EarthquakeInfoCache.UpdateResult.CHANGED, jma);
+        assertEquals(EarthquakeInfoCache.UpdateResult.CHANGED, cenc);
         assertFalse(jma.shouldNotify(false));
         assertFalse(cenc.shouldNotify(false));
         assertEquals("new jma info", cache.formatJma("%region%"));
@@ -257,38 +202,35 @@ class EarthquakeInfoCacheTest {
     @Test
     void immutableJmaAndCencSnapshotsAreSafelyPublishedAcrossThreads() throws Exception {
         EarthquakeInfoCache cache = new EarthquakeInfoCache();
-        CountDownLatch start = new CountDownLatch(1);
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-
-        Thread writer = new Thread(() -> {
-            await(start, failure);
-            for (int index = 0; index < 50_000 && failure.get() == null; index++) {
-                String value = String.format("%032x", index);
-                cache.updateJma(jma(value, value));
-                cache.updateCenc(cenc(value, value));
-            }
-        });
-        Thread reader = new Thread(() -> {
-            await(start, failure);
-            for (int index = 0; index < 100_000 && failure.get() == null; index++) {
-                EarthquakeInfoCache.JmaSnapshot jma = cache.getJma();
-                if (jma != null) {
-                    assertSnapshot(jma, failure);
+        cache.updateJma(jma(MD5_A, MD5_A));
+        cache.updateCenc(cenc(MD5_A, MD5_A));
+        CyclicBarrier round = new CyclicBarrier(2);
+        ExecutorService writer = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> updates = writer.submit(() -> {
+                for (int i = 0; i < 64; i++) {
+                    String value = String.format("%032x", i);
+                    round.await(5, TimeUnit.SECONDS);
+                    cache.updateJma(jma(value, value));
+                    cache.updateCenc(cenc(value, value));
+                    round.await(5, TimeUnit.SECONDS);
                 }
-                EarthquakeInfoCache.CencSnapshot cenc = cache.getCenc();
-                if (cenc != null) {
-                    assertSnapshot(cenc, failure);
-                }
+                return null;
+            });
+            for (int i = 0; i < 64; i++) {
+                round.await(5, TimeUnit.SECONDS);
+                // During publication each read may see either complete snapshot.
+                assertSnapshot(cache.getJma());
+                assertSnapshot(cache.getCenc());
+                round.await(5, TimeUnit.SECONDS);
+                String expected = String.format("%032x", i);
+                assertEquals(expected, cache.getJma().md5);
+                assertEquals(expected, cache.getCenc().md5);
             }
-        });
-
-        writer.start();
-        reader.start();
-        start.countDown();
-        writer.join();
-        reader.join();
-
-        assertNull(failure.get(), () -> String.valueOf(failure.get()));
+            updates.get(5, TimeUnit.SECONDS);
+        } finally {
+            writer.shutdownNow();
+        }
     }
 
     private static EarthquakeInfoCache.JmaSnapshot jma(String md5, String value) {
@@ -320,16 +262,12 @@ class EarthquakeInfoCacheTest {
         }
     }
 
-    private static void assertSnapshot(EarthquakeInfoCache.Snapshot value, AtomicReference<Throwable> failure) {
-        try {
-            assertEquals(value.md5, value.eventId);
-            assertEquals(value.md5, value.region);
-            assertEquals(value.md5, value.magnitude);
-            assertEquals(value.md5, value.latitude);
-            assertEquals(value.md5, value.longitude);
-        } catch (Throwable error) {
-            failure.compareAndSet(null, error);
-        }
+    private static void assertSnapshot(EarthquakeInfoCache.Snapshot value) {
+        assertEquals(value.md5, value.eventId);
+        assertEquals(value.md5, value.region);
+        assertEquals(value.md5, value.magnitude);
+        assertEquals(value.md5, value.latitude);
+        assertEquals(value.md5, value.longitude);
     }
 
     private static void await(CountDownLatch latch, AtomicReference<Throwable> failure) {

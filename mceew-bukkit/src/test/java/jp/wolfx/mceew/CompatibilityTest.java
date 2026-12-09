@@ -2,20 +2,16 @@ package jp.wolfx.mceew;
 
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
+import static jp.wolfx.mceew.testing.BytecodeAssertions.assertCompatibleClasses;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CompatibilityTest {
@@ -34,17 +30,7 @@ class CompatibilityTest {
 
     @Test
     void productionBytecodeTargetsJava11WithoutDirectPaperOrFoliaLinkage() throws IOException {
-        for (Path classFile : productionClassFiles()) {
-            byte[] bytecode = Files.readAllBytes(classFile);
-            int majorVersion = ((bytecode[6] & 0xff) << 8) | (bytecode[7] & 0xff);
-            assertEquals(55, majorVersion, classFile + " must target Java 11");
-
-            String symbols = new String(bytecode, StandardCharsets.ISO_8859_1);
-            assertFalse(symbols.contains("net/kyori/adventure/"),
-                    classFile + " directly links Kyori Adventure");
-            assertFalse(symbols.contains("io/papermc/paper/"),
-                    classFile + " directly links Paper or Folia");
-        }
+        assertCompatibleClasses(MAIN_CLASSES, 55, "net/kyori/adventure/", "io/papermc/paper/");
     }
 
     @Test
@@ -60,51 +46,21 @@ class CompatibilityTest {
     }
 
     @Test
+    @EnabledIfSystemProperty(named = "mceew.test.folia", matches = "true")
     void foliaProfileExposesAllReflectedSchedulerSignatures() throws Exception {
-        Class<?> asyncScheduler = optionalClass(
-                "io.papermc.paper.threadedregions.scheduler.AsyncScheduler");
-        if (asyncScheduler == null) {
-            return;
-        }
+        String pkg = "io.papermc.paper.threadedregions.scheduler.";
+        Class<?> async = Class.forName(pkg + "AsyncScheduler");
+        Class<?> global = Class.forName(pkg + "GlobalRegionScheduler");
+        Class<?> entity = Class.forName(pkg + "EntityScheduler");
+        Class<?> task = Class.forName(pkg + "ScheduledTask");
 
-        Class<?> globalScheduler = Class.forName(
-                "io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler");
-        Class<?> entityScheduler = Class.forName(
-                "io.papermc.paper.threadedregions.scheduler.EntityScheduler");
-        Class<?> scheduledTask = Class.forName(
-                "io.papermc.paper.threadedregions.scheduler.ScheduledTask");
-
-        Method runNow = asyncScheduler.getMethod("runNow", Plugin.class, Consumer.class);
-        Method runDelayed = asyncScheduler.getMethod(
-                "runDelayed", Plugin.class, Consumer.class, long.class, TimeUnit.class);
-        Method cancelAsync = asyncScheduler.getMethod("cancelTasks", Plugin.class);
-        Method cancelScheduled = scheduledTask.getMethod("cancel");
-        Method executeGlobal = globalScheduler.getMethod("execute", Plugin.class, Runnable.class);
-        Method cancelGlobal = globalScheduler.getMethod("cancelTasks", Plugin.class);
-        Method runEntity = entityScheduler.getMethod(
-                "run", Plugin.class, Consumer.class, Runnable.class);
-
-        assertEquals("runNow", runNow.getName());
-        assertEquals("runDelayed", runDelayed.getName());
-        assertEquals("cancelTasks", cancelAsync.getName());
-        assertEquals("cancel", cancelScheduled.getName());
-        assertEquals("execute", executeGlobal.getName());
-        assertEquals("cancelTasks", cancelGlobal.getName());
-        assertEquals("run", runEntity.getName());
-    }
-
-    private Class<?> optionalClass(String name) {
-        try {
-            return Class.forName(name);
-        } catch (ClassNotFoundException ignored) {
-            return null;
-        }
-    }
-
-    private List<Path> productionClassFiles() throws IOException {
-        try (Stream<Path> files = Files.walk(MAIN_CLASSES)) {
-            return files.filter(path -> path.toString().endsWith(".class"))
-                    .collect(Collectors.toList());
-        }
+        assertEquals(task, async.getMethod("runNow", Plugin.class, Consumer.class).getReturnType());
+        assertEquals(task, async.getMethod("runDelayed", Plugin.class, Consumer.class, long.class,
+                TimeUnit.class).getReturnType());
+        async.getMethod("cancelTasks", Plugin.class);
+        task.getMethod("cancel");
+        global.getMethod("execute", Plugin.class, Runnable.class);
+        global.getMethod("cancelTasks", Plugin.class);
+        assertEquals(task, entity.getMethod("run", Plugin.class, Consumer.class, Runnable.class).getReturnType());
     }
 }

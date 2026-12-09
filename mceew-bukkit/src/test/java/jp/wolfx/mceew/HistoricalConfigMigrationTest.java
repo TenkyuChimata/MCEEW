@@ -113,21 +113,14 @@ class HistoricalConfigMigrationTest {
     Path temporaryDirectory;
 
     @TestFactory
-    Stream<DynamicTest> fixturesAreVerbatimTagConfigsApartFromRequiredTerminalNewline() {
-        return HISTORICAL_CONFIGS.stream().map(historical -> DynamicTest.dynamicTest(
-                historical.name + " fixture from " + historical.sourceTag,
-                () -> assertEquals(historical.tagSha256,
-                        sha256WithoutAddedTerminalNewline(resourceBytes(historical.resource)))
-        ));
-    }
-
-    @TestFactory
     Stream<DynamicTest> pristineHistoricalConfigsUpgradeDirectlyToCurrentVersion() {
         return HISTORICAL_CONFIGS.stream().map(historical -> DynamicTest.dynamicTest(
                 historical.name + " pristine direct upgrade",
                 () -> {
                     TestContext context = context(historical.name + "-pristine");
                     byte[] original = resourceBytes(historical.resource);
+                    assertEquals(historical.tagSha256, sha256WithoutAddedTerminalNewline(original),
+                            "Original config from " + historical.sourceTag);
                     writeBytes(context.configPath, original);
 
                     ConfigManager.PrepareResult first = context.manager.prepareConfig();

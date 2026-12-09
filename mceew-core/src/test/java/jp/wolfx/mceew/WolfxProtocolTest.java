@@ -1,10 +1,6 @@
 package jp.wolfx.mceew;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import jp.wolfx.mceew.WolfxMessageProcessor.Outcome;
 import jp.wolfx.mceew.message.JmaEewEvent;
@@ -12,6 +8,7 @@ import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
 import org.junit.jupiter.api.Test;
+import static jp.wolfx.mceew.testing.WolfxFixtures.recordedReport;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WolfxProtocolTest {
@@ -21,9 +18,9 @@ class WolfxProtocolTest {
             (time, pattern, zone) -> true);
 
     @Test
-    void liveRegionalQueriesPreserveIndependentEventIdsUnknownDepthAndOptionalFinal() throws IOException {
+    void liveRegionalQueriesPreserveIndependentEventIdsUnknownDepthAndOptionalFinal() {
         for (String feed : List.of("fj_eew", "sc_eew", "cenc_eew", "cq_eew")) {
-            JsonObject frame = fixture(feed);
+            JsonObject frame = recordedReport(feed);
             String id = frame.get("EventID").getAsString();
             RealtimeEewEvent first = fresh(frame);
             assertEquals(id, first.getEventId());
@@ -43,9 +40,9 @@ class WolfxProtocolTest {
     }
 
     @Test
-    void jmaSequenceHonorsWarningEscalationFinalAndCancellationOnce() throws IOException {
-        JsonObject first = fixture("forecast_first");
-        JsonObject update = fixture("forecast_update");
+    void jmaSequenceHonorsWarningEscalationFinalAndCancellationOnce() {
+        JsonObject first = recordedReport("forecast_first");
+        JsonObject update = recordedReport("forecast_update");
         assertEquals("予報", render(fresh(first), "%flag%"));
         assertEquals(Outcome.IGNORED, send(first));
         assertEquals("", render(fresh(update), "%warn_areas%"));
@@ -62,13 +59,13 @@ class WolfxProtocolTest {
         update.addProperty("isCancel", false);
         update.addProperty("Serial", 20);
         assertEquals(Outcome.IGNORED, send(update));
-        assertEquals("取消", render(fresh(fixture("cancelled")), "%type%"));
+        assertEquals("取消", render(fresh(recordedReport("cancelled")), "%type%"));
     }
 
     @Test
-    void jmaPublicWarningHasItsOwnSerialAndCancellationCanBeUnnumbered() throws IOException {
-        JsonObject publicWarning = fixture("plum_warning");
-        JsonObject forecast = fixture("forecast_update");
+    void jmaPublicWarningHasItsOwnSerialAndCancellationCanBeUnnumbered() {
+        JsonObject publicWarning = recordedReport("plum_warning");
+        JsonObject forecast = recordedReport("forecast_update");
         forecast.add("EventID", publicWarning.get("EventID"));
         forecast.add("AnnouncedTime", publicWarning.get("AnnouncedTime"));
         assertEquals("4", fresh(forecast).getReportNumber());
@@ -77,7 +74,7 @@ class WolfxProtocolTest {
         assertEquals(Outcome.IGNORED, send(publicWarning));
         forecast.addProperty("Serial", 5);
         assertEquals("5", fresh(forecast).getReportNumber());
-        JsonObject cancel = fixture("cancelled");
+        JsonObject cancel = recordedReport("cancelled");
         cancel.add("EventID", publicWarning.get("EventID"));
         cancel.add("AnnouncedTime", publicWarning.get("AnnouncedTime"));
         cancel.remove("Serial");
@@ -87,21 +84,21 @@ class WolfxProtocolTest {
     }
 
     @Test
-    void jmaProductsExposeClassificationWarningAreasAndDetectionTime() throws IOException {
-        JmaEewEvent warning = (JmaEewEvent) fresh(fixture("plum_warning"));
+    void jmaProductsExposeClassificationWarningAreasAndDetectionTime() {
+        JmaEewEvent warning = (JmaEewEvent) fresh(recordedReport("plum_warning"));
         assertEquals("一般向け緊急地震速報|石川県能登|仮定値|仮定値",
                 render(warning, "%code_type%|%warn_areas%|%depth%|%mag%"));
-        JmaEewEvent level = (JmaEewEvent) fresh(fixture("level_method"));
+        JmaEewEvent level = (JmaEewEvent) fresh(recordedReport("level_method"));
         assertEquals("検知|不明|仮定値", render(level, "%origin_label%|%mag%|%depth%"));
-        JmaEewEvent live = (JmaEewEvent) fresh(fixture("jma_eew"));
+        JmaEewEvent live = (JmaEewEvent) fresh(recordedReport("jma_eew"));
         assertTrue(live.isFinalReport());
         assertEquals("発生|3.7", render(live, "%origin_label%|%mag%"));
-        assertTrue(render(fresh(fixture("forecast_final")), "%warn_areas%").contains("ほか"));
+        assertTrue(render(fresh(recordedReport("forecast_final")), "%warn_areas%").contains("ほか"));
     }
 
     @Test
-    void forecastAreasAndChangesSurviveAnIntensityOnlyJmaReport() throws IOException {
-        JsonObject update = fixture("forecast_update");
+    void forecastAreasAndChangesSurviveAnIntensityOnlyJmaReport() {
+        JsonObject update = recordedReport("forecast_update");
         update.remove("Hypocenter");
         update.remove("Magnitude");
         update.remove("Magunitude");
@@ -110,12 +107,12 @@ class WolfxProtocolTest {
         update.getAsJsonObject("MaxIntChange").addProperty("String", "最大予測震度が大きくなった");
         assertEquals("静岡県西部||最大予測震度が大きくなった|§a4", render(fresh(update),
                 "%forecast_areas%|%warn_areas%|%intensity_change%|%shindo%{? 発生 %origin_time%}"));
-        assertEquals("", render(fresh(fixture("level_method")), "%intensity_change%"));
+        assertEquals("", render(fresh(recordedReport("level_method")), "%intensity_change%"));
     }
 
     @Test
-    void cwaHttpSampleAndSparseCancellationShareTheFeedIdAfterAnOriginRevision() throws IOException {
-        JsonObject first = fixture("cwa_eew");
+    void cwaHttpSampleAndSparseCancellationShareTheFeedIdAfterAnOriginRevision() {
+        JsonObject first = recordedReport("cwa_eew");
         assertEquals("宜蘭縣南澳鄉|4.6|40.0km|§b2", render(fresh(first), "%region%|%mag%|%depth%|%shindo%"));
         JsonObject update = first.deepCopy();
         update.addProperty("OriginTime", "2026-12-02 20:03:38");
@@ -136,16 +133,16 @@ class WolfxProtocolTest {
     }
 
     @Test
-    void legacyJmaCancelCategoryWithdrawsThePreviousValuesWhenTheFlagIsAbsent() throws IOException {
-        JsonObject cancel = fixture("cancelled");
+    void legacyJmaCancelCategoryWithdrawsThePreviousValuesWhenTheFlagIsAbsent() {
+        JsonObject cancel = recordedReport("cancelled");
         cancel.remove("isCancel");
         assertEquals("§7取消", render(fresh(cancel), "%status_color%%type%{? %shindo%}{? M%mag%}{? %depth%}"));
         assertEquals(Outcome.IGNORED, send(cancel));
     }
 
     @Test
-    void malformedReportDoesNotConsumeAValidSequenceAndLegacyMagnitudeIsReadable() throws IOException {
-        JsonObject frame = fixture("sc_eew");
+    void malformedReportDoesNotConsumeAValidSequenceAndLegacyMagnitudeIsReadable() {
+        JsonObject frame = recordedReport("sc_eew");
         frame.addProperty("ReportNum", 1.5);
         assertThrows(ArithmeticException.class, () -> send(frame));
         frame.addProperty("ReportNum", "1");
@@ -160,8 +157,22 @@ class WolfxProtocolTest {
     }
 
     @Test
-    void jmaUnusedHeadLeavesTheLatestUsableQueryAvailable() throws IOException {
-        JsonObject valid = fixture("jma_eqlist");
+    void regionalReportWithoutAnEstimateCanBeCorrectedWithTheSameSerial() {
+        JsonObject frame = recordedReport("sc_eew");
+        frame.remove("HypoCenter");
+        frame.remove("Magnitude");
+        frame.remove("Magunitude");
+        frame.remove("MaxIntensity");
+        assertThrows(IllegalArgumentException.class, () -> send(frame));
+
+        frame.addProperty("MaxIntensity", "6");
+        assertEquals("§26", render(fresh(frame), "%shindo%"));
+        assertEquals(Outcome.IGNORED, send(frame));
+    }
+
+    @Test
+    void jmaUnusedHeadLeavesTheLatestUsableQueryAvailable() {
+        JsonObject valid = recordedReport("jma_eqlist");
         JsonObject empty = valid.deepCopy();
         JsonObject slot = empty.getAsJsonObject("No1");
         for (String key : List.copyOf(slot.keySet())) {
@@ -175,8 +186,8 @@ class WolfxProtocolTest {
     }
 
     @Test
-    void jmaListBackfillIsSilentButObservedZeroAndHeadCorrectionsAreDistinct() throws IOException {
-        JsonObject list = fixture("jma_eqlist");
+    void jmaListBackfillIsSilentButObservedZeroAndHeadCorrectionsAreDistinct() {
+        JsonObject list = recordedReport("jma_eqlist");
         assertEquals(Outcome.CACHE_FIRST_VALUE, send(list));
         assertEquals("", latestJma("%max_lpgm%"));
         list.getAsJsonObject("No2").addProperty("info", "補完");
@@ -200,15 +211,15 @@ class WolfxProtocolTest {
     }
 
     @Test
-    void officialTitleAndIssueTimeOnlyCorrectionsRefreshTheDisplayedHead() throws IOException {
-        JsonObject jma = fixture("jma_eqlist");
+    void officialTitleAndIssueTimeOnlyCorrectionsRefreshTheDisplayedHead() {
+        JsonObject jma = recordedReport("jma_eqlist");
         assertEquals(Outcome.CACHE_FIRST_VALUE, send(jma));
         jma.getAsJsonObject("No1").addProperty("Title", "遠地地震に関する情報");
         jma.addProperty("md5", "3".repeat(32));
         assertEquals(Outcome.CACHE_CHANGED, send(jma));
         assertEquals("遠地地震に関する情報", latestJma("%report_title%{? 階級 %max_lpgm%}"));
 
-        JsonObject cenc = fixture("cenc_eqlist");
+        JsonObject cenc = recordedReport("cenc_eqlist");
         JsonObject head = cenc.getAsJsonObject("No1");
         head.remove("location");
         head.addProperty("depth", "15km");
@@ -224,8 +235,8 @@ class WolfxProtocolTest {
     }
 
     @Test
-    void legacyCencHeadFollowsPublicationOrderWhenIssueTimesAreMissing() throws IOException {
-        JsonObject list = fixture("cenc_eqlist");
+    void legacyCencHeadFollowsPublicationOrderWhenIssueTimesAreMissing() {
+        JsonObject list = recordedReport("cenc_eqlist");
         JsonObject first = list.getAsJsonObject("No1");
         first.remove("EventID");
         first.remove("ReportTime");
@@ -244,8 +255,8 @@ class WolfxProtocolTest {
     }
 
     @Test
-    void cencReviewAndReportTimesSurviveHistoryChangesAndStaleReplays() throws IOException {
-        JsonObject reviewed = fixture("cenc_eqlist");
+    void cencReviewAndReportTimesSurviveHistoryChangesAndStaleReplays() {
+        JsonObject reviewed = recordedReport("cenc_eqlist");
         JsonObject automatic = reviewed.deepCopy();
         JsonObject head = automatic.getAsJsonObject("No1");
         head.addProperty("ReportTime", head.get("time").getAsString());
@@ -279,14 +290,5 @@ class WolfxProtocolTest {
     private String render(RealtimeEewEvent event, String template) {
         NotificationProfile profile = new NotificationProfile(template, "", "", "", 0, 0);
         return NotificationIntentFactory.fromRealtime(event, "HH:mm:ss", true, false, false, profile).getChat().render();
-    }
-
-    private static JsonObject fixture(String name) throws IOException {
-        try (InputStream stream = WolfxProtocolTest.class.getResourceAsStream("/wolfx/" + name + ".json")) {
-            assertNotNull(stream);
-            JsonObject data = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
-            if (!data.has("type")) data.addProperty("type", name.equals("cwa_eew") ? name : "jma_eew");
-            return data;
-        }
     }
 }

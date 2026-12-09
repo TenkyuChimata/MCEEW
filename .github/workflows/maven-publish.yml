@@ -14,13 +14,29 @@ jobs:
       contents: read
 
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up JDK 25
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         java-version: '25'
         distribution: 'temurin'
         cache: maven
+
+    - name: Set up Apache Maven
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        MAVEN_VERSION: '3.10.2'
+        MAVEN_SHA512: '57d2db6b37e7582119137ade544557bba741b29e62109ef81539a2bdfd6d0e641fdd5d8edb014af1816d0510deac6fac8f347433b3a1aa36316ba85aa77b8119'
+      run: |
+        distribution="apache-maven-$MAVEN_VERSION"
+        archive="$distribution-bin.tar.gz"
+        curl --fail --location --silent --show-error --retry 3 \
+          "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/$archive" --output "$archive"
+        echo "$MAVEN_SHA512  $archive" | sha512sum -c -
+        tar -xzf "$archive"
+        echo "$RUNNER_TEMP/$distribution/bin" >> "$GITHUB_PATH"
+        echo "MAVEN_HOME=$RUNNER_TEMP/$distribution" >> "$GITHUB_ENV"
 
     - name: Test Velocity smoke readiness sequencing
       shell: bash
@@ -48,7 +64,7 @@ jobs:
           echo "The core Jar contains a platform API class."
           exit 1
         fi
-        if grep -Eq '(^|/)(plugin|config)\.yml$|(^|/)[^/]*Test[^/]*\.class$' <<<"$core_entries"; then
+        if grep -Eq '^(websocket|wolfx|jp/wolfx/mceew/testing)/|(^|/)(plugin|config)\.yml$|(^|/)[^/]*Test[^/]*\.class$' <<<"$core_entries"; then
           echo "The core Jar contains platform metadata or tests."
           exit 1
         fi
@@ -93,7 +109,7 @@ jobs:
         grep -Fx 'jp/wolfx/mceew/libs/bstats/bukkit/Metrics.class' <<<"$jar_entries"
         test "$(grep -Fxc 'jp/wolfx/mceew/EarthquakeInfoCache.class' <<<"$jar_entries")" -eq 1
 
-        if grep -Eq '(^|/)[^/]*Test[^/]*\.class$|^config-history/|^websocket/|(^|/)mceew-core-[^/]*\.jar$' <<<"$jar_entries"; then
+        if grep -Eq '(^|/)[^/]*Test[^/]*\.class$|^(config-history|websocket|wolfx|jp/wolfx/mceew/testing)/|(^|/)mceew-core-[^/]*\.jar$' <<<"$jar_entries"; then
           echo "The production Jar contains tests, test fixtures, or a nested core Jar."
           exit 1
         fi
@@ -156,7 +172,7 @@ jobs:
         test "$(grep -Fxc 'jp/wolfx/mceew/velocity/VelocityTargetResolver.class' <<<"$jar_entries")" -eq 1
         test "$(grep -Fxc 'jp/wolfx/mceew/velocity/VelocityNotificationDispatcher.class' <<<"$jar_entries")" -eq 1
 
-        if grep -Eq '(^|/)[^/]*Test[^/]*\.class$|^runtime-smoke/|(^|/)mceew-core-[^/]*\.jar$' <<<"$jar_entries"; then
+        if grep -Eq '(^|/)[^/]*Test[^/]*\.class$|^(runtime-smoke|websocket|wolfx|jp/wolfx/mceew/testing)/|(^|/)mceew-core-[^/]*\.jar$' <<<"$jar_entries"; then
           echo "The Velocity Jar contains tests, fixtures, or a nested core Jar."
           exit 1
         fi
@@ -290,9 +306,9 @@ jobs:
           printf '%s\n' "$unexpected_test_classes"
           exit 1
         fi
-        if runtime_smoke_entries="$(grep -E '^runtime-smoke/' <<<"$jar_entries")"; then
-          echo "Unexpected runtime smoke fixture in BungeeCord artifact:"
-          printf '%s\n' "$runtime_smoke_entries"
+        if test_fixture_entries="$(grep -E '^(runtime-smoke|websocket|wolfx|jp/wolfx/mceew/testing)/' <<<"$jar_entries")"; then
+          echo "Unexpected test fixture in BungeeCord artifact:"
+          printf '%s\n' "$test_fixture_entries"
           exit 1
         fi
         if nested_core_jars="$(grep -E '(^|/)mceew-core-[^/]*\.jar$' <<<"$jar_entries")"; then
@@ -381,7 +397,7 @@ jobs:
         done
 
     - name: Upload public release-candidate artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: mceew-public-release-candidates
         path: |
@@ -405,7 +421,7 @@ jobs:
         cp .github/scripts/smoke-velocity.sh mceew-velocity/target/
 
     - name: Upload Velocity runtime smoke artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: velocity-phase1-runtime-smoke
         path: |
@@ -415,7 +431,7 @@ jobs:
         if-no-files-found: error
 
     - name: Upload BungeeCord runtime smoke artifact
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: bungeecord-phase1-runtime-smoke
         path: mceew-bungeecord/target/MCEEW-BungeeCord-*.jar
@@ -445,16 +461,21 @@ jobs:
             server: 'velocity-4.0.0-6.jar'
             sha256: '4540289f48c83e305fc2f2c495a84d1f4d0b7f360830251e169dd5a208740e70'
             url: 'https://fill-data.papermc.io/v1/objects/4540289f48c83e305fc2f2c495a84d1f4d0b7f360830251e169dd5a208740e70/velocity-4.0.0-6.jar'
+          - velocity: '4.3.1 build 45'
+            java: '25'
+            server: 'velocity-4.3.1-45.jar'
+            sha256: '0844bcabdcdb4f5b875906fd4c3365bc1bb76918e42bc595ed88ad195258dd75'
+            url: 'https://fill-data.papermc.io/v1/objects/0844bcabdcdb4f5b875906fd4c3365bc1bb76918e42bc595ed88ad195258dd75/velocity-4.3.1-45.jar'
     name: Velocity ${{ matrix.velocity }} / Java ${{ matrix.java }}
     steps:
     - name: Set up JDK ${{ matrix.java }}
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         java-version: ${{ matrix.java }}
         distribution: 'temurin'
 
     - name: Download MCEEW runtime smoke artifacts
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: velocity-phase1-runtime-smoke
         path: artifacts
@@ -510,6 +531,7 @@ jobs:
         set -o pipefail
         bash "$GITHUB_WORKSPACE/artifacts/smoke-velocity.sh" velocity.jar runtime.log
 
+        grep -F 'Listening on ' runtime.log
         grep -F 'Loaded plugin mceew ' runtime.log
         grep -F 'MCEEW Velocity ' runtime.log | grep -F 'platform shell initialized.'
         grep -F 'MCEEW Velocity operational runtime is disabled by configuration.' runtime.log
@@ -537,16 +559,16 @@ jobs:
       contents: read
     name: BungeeCord / Waterfall pinned runtime smoke
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Set up JDK 17
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         java-version: '17'
         distribution: 'temurin'
 
     - name: Download MCEEW BungeeCord artifact
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: bungeecord-phase1-runtime-smoke
         path: artifacts
@@ -565,11 +587,16 @@ jobs:
         echo '81eafeb17629f3c056912b5ecb4c9a89b8d8a399ebfeaf2d1a17ae4e07fc34c4  BungeeCord-2086.jar' | sha256sum --check
 
         curl --fail --location --silent --show-error \
+          'https://ci.md-5.net/job/BungeeCord/2111/artifact/bootstrap/target/BungeeCord.jar' \
+          --output BungeeCord-2111.jar
+        echo '1d9dbc31b57b22a37553f160ac1b61762717e9e4a6a1341f3dd27a1f6f2671fd  BungeeCord-2111.jar' | sha256sum --check
+
+        curl --fail --location --silent --show-error \
           'https://fill-data.papermc.io/v1/objects/5eda8bfd0691e5088701f87020c68964299586df0faba289a634122d282d598c/waterfall-1.21-615.jar' \
           --output Waterfall-1.21-615.jar
         echo '5eda8bfd0691e5088701f87020c68964299586df0faba289a634122d282d598c  Waterfall-1.21-615.jar' | sha256sum --check
 
-    - name: Smoke-load one artifact sequentially on all pinned proxies
+    - name: Smoke-load the pinned Java 17 proxies
       shell: bash
       run: |
         shopt -s nullglob
@@ -582,6 +609,18 @@ jobs:
         .github/scripts/smoke-bungeecord.sh \
           "$plugin_jar" BungeeCord-1999.jar 'BungeeCord build 1999 / Java 17'
         .github/scripts/smoke-bungeecord.sh \
-          "$plugin_jar" BungeeCord-2086.jar 'BungeeCord build 2086 / Java 17'
+          "$plugin_jar" BungeeCord-2086.jar 'BungeeCord build 2086 / Java 17' --invalid-metrics-config
         .github/scripts/smoke-bungeecord.sh \
           "$plugin_jar" Waterfall-1.21-615.jar 'Waterfall build 615 / Java 17'
+
+    - name: Set up JDK 25
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        java-version: '25'
+        distribution: 'temurin'
+
+    - name: Smoke-load the current BungeeCord build
+      shell: bash
+      run: |
+        .github/scripts/smoke-bungeecord.sh \
+          artifacts/MCEEW-BungeeCord-*.jar BungeeCord-2111.jar 'BungeeCord build 2111 / Java 25'

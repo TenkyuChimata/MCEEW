@@ -107,6 +107,7 @@ class MceewMessageRoutingTest {
             MceewCharacterizationSupport.Harness harness =
                     MceewCharacterizationSupport.harness(configuration);
 
+            harness.route("{\"type\":\"" + entry.getKey() + "\"}");
             harness.routeFresh(entry.getKey());
 
             assertTrue(harness.console.isEmpty(), entry.getKey());
@@ -114,36 +115,8 @@ class MceewMessageRoutingTest {
             assertTrue(harness.player.titles.isEmpty(), entry.getKey());
             assertTrue(harness.player.sounds.isEmpty(), entry.getKey());
 
-            if (!entry.getKey().equals("jma_eew")) {
-                harness.routeFresh("jma_eew");
-                assertFalse(harness.player.chat.isEmpty(), entry.getKey());
-            }
-        }
-    }
-
-    @Test
-    void disabledRealtimeSourcesRemainUnparsed() {
-        Map<String, String> configPathByType = Map.of(
-                "jma_eew", "enable_jp",
-                "sc_eew", "enable_sc",
-                "fj_eew", "enable_fj",
-                "cwa_eew", "enable_cwa",
-                "cenc_eew", "enable_cenceew",
-                "cq_eew", "enable_cq"
-        );
-
-        for (Map.Entry<String, String> entry : configPathByType.entrySet()) {
-            YamlConfiguration configuration = MceewCharacterizationSupport.defaultConfiguration();
-            configuration.set(entry.getValue(), false);
-            MceewCharacterizationSupport.Harness harness =
-                    MceewCharacterizationSupport.harness(configuration);
-
-            harness.route("{\"type\":\"" + entry.getKey() + "\"}");
-
-            assertTrue(harness.console.isEmpty(), entry.getKey());
-            assertTrue(harness.player.chat.isEmpty(), entry.getKey());
-            assertTrue(harness.player.titles.isEmpty(), entry.getKey());
-            assertTrue(harness.player.sounds.isEmpty(), entry.getKey());
+            harness.routeFresh(entry.getKey().equals("jma_eew") ? "sc_eew" : "jma_eew");
+            assertFalse(harness.player.chat.isEmpty(), entry.getKey());
         }
     }
 

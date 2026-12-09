@@ -1,17 +1,15 @@
 package jp.wolfx.mceew.velocity;
 
+import static jp.wolfx.mceew.testing.WolfxFixtures.fixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.http.WebSocket;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import jp.wolfx.mceew.testing.TestWebSocketSupport;
 import org.junit.jupiter.api.Test;
 
 class VelocityMceewRuntimeTest {
@@ -149,24 +147,5 @@ class VelocityMceewRuntimeTest {
 
     private static VelocityConfigSnapshot enabledConfig() {
         return new VelocityConfigSnapshot(1, true, true, true, true, true, true, true);
-    }
-
-    private static String fixture(String name) {
-        Path root = Path.of(requiredSystemProperty("mceew.reactor.root"));
-        Path fixture = root.resolve(
-                "mceew-bukkit/src/test/resources/websocket/current-schema/" + name + ".json");
-        try {
-            return Files.readString(fixture, StandardCharsets.UTF_8);
-        } catch (IOException error) {
-            throw new IllegalStateException("Unable to read fixture: " + fixture, error);
-        }
-    }
-
-    private static String requiredSystemProperty(String name) {
-        String value = System.getProperty(name);
-        if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Required Maven test property is missing: " + name);
-        }
-        return value;
     }
 }

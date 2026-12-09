@@ -5,10 +5,8 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import jp.wolfx.mceew.testing.WolfxFixtures;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -265,16 +263,6 @@ class WolfxMessageRouterTest {
     }
 
     private static JsonObject fixture(String name) {
-        String path = "websocket/current-schema/" + name + ".json";
-        try (InputStream input = WolfxMessageRouterTest.class
-                .getClassLoader().getResourceAsStream(path)) {
-            if (input == null) {
-                throw new IllegalStateException("Fixture not found: " + path);
-            }
-            return JsonParser.parseString(
-                    new String(input.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
-        } catch (IOException error) {
-            throw new IllegalStateException("Unable to read fixture " + path, error);
-        }
+        return JsonParser.parseString(WolfxFixtures.fixture(name)).getAsJsonObject();
     }
 }

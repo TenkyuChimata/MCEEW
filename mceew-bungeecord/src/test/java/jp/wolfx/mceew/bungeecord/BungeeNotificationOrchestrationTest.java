@@ -1,5 +1,7 @@
 package jp.wolfx.mceew.bungeecord;
 
+import static jp.wolfx.mceew.testing.WolfxFixtures.fixture;
+import static jp.wolfx.mceew.testing.WolfxFixtures.freshFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -8,18 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.UUID;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import jp.wolfx.mceew.BungeeMessageProcessor;
 import jp.wolfx.mceew.notification.NotificationSource;
+import jp.wolfx.mceew.testing.TestWebSocketSupport;
 import org.junit.jupiter.api.Test;
 
 class BungeeNotificationOrchestrationTest {
@@ -314,38 +309,6 @@ class BungeeNotificationOrchestrationTest {
 
     private static void runAll(RuntimeFixture fixture) {
         BungeeNotificationTestSupport.runAll(fixture.backend);
-    }
-
-    private static String freshFixture(String name) {
-        JsonObject payload = JsonParser.parseString(fixture(name)).getAsJsonObject();
-        payload.addProperty("EventID", UUID.randomUUID().toString());
-        if ("jma_eew".equals(name)) {
-            payload.addProperty("AnnouncedTime", ZonedDateTime.now(ZoneId.of("Asia/Tokyo"))
-                    .format(DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")));
-        } else {
-            payload.addProperty("ReportTime", ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
-                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-        }
-        return payload.toString();
-    }
-
-    private static String fixture(String name) {
-        Path root = Path.of(requiredSystemProperty("mceew.reactor.root"));
-        Path fixture = root.resolve(
-                "mceew-bukkit/src/test/resources/websocket/current-schema/" + name + ".json");
-        try {
-            return Files.readString(fixture, StandardCharsets.UTF_8);
-        } catch (IOException error) {
-            throw new IllegalStateException("Unable to read fixture: " + fixture, error);
-        }
-    }
-
-    private static String requiredSystemProperty(String name) {
-        String value = System.getProperty(name);
-        if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Required Maven test property is missing: " + name);
-        }
-        return value;
     }
 
     private static final class RuntimeFixture {

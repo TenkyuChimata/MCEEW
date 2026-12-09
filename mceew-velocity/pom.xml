@@ -20,7 +20,6 @@
         <java.version>17</java.version>
         <!-- Intentionally compile against the minimum supported API for one-Jar Velocity 3.4.x-4.x compatibility. -->
         <velocity.api.version>3.4.0</velocity.api.version>
-        <snakeyaml.version>2.7</snakeyaml.version>
     </properties>
 
     <build>
@@ -79,8 +78,7 @@
                 <configuration>
                     <systemPropertyVariables>
                         <mceew.project.version>${project.version}</mceew.project.version>
-                        <mceew.reactor.root>${maven.multiModuleProjectDirectory}</mceew.reactor.root>
-                        <mceew.velocity.output>${project.build.outputDirectory}</mceew.velocity.output>
+                        <mceew.reactor.root>${project.basedir}/..</mceew.reactor.root>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -155,18 +153,18 @@
         <dependency>
             <groupId>org.bstats</groupId>
             <artifactId>bstats-velocity</artifactId>
-            <version>3.2.1</version>
+            <version>${bstats.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
-            <version>6.1.3</version>
+            <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-engine</artifactId>
-            <version>6.1.3</version>
+            <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
