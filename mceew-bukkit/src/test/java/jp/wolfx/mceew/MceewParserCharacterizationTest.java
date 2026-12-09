@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MceewParserCharacterizationTest {
@@ -20,7 +19,7 @@ class MceewParserCharacterizationTest {
                         + " §f震央: §e能登半島沖 (北緯: §e37.6度 東経: §e137.2度)\n"
                         + " §fマグニチュード: §e7.4\n §f深さ: §e10km\n"
                         + " §f最大震度: §r§d7\n §f更新時間: §e%s",
-                "§c緊急地震速報 (警報)", "§e能登半島沖で震度§d7§eの地震");
+                "§c緊急地震速報 (警報) 最終報", "§e能登半島沖で震度§d7§eの地震");
         assertRealtimeGolden("sc_eew",
                 "§c四川地震预警 | 第1报\n §e2024年02月28日 21時23分30秒 §f发生\n"
                         + " §f震中: §e四川雅安市汉源县 (北纬: §e29.3度 东经: §e102.82度)\n"
@@ -63,7 +62,7 @@ class MceewParserCharacterizationTest {
                         + " §f震央: §e能登半島沖 (北緯: §e37.6度 東経: §e137.2度)\n"
                         + " §fマグニチュード: §e7.4\n §f深さ: §e10km\n"
                         + " §f最大震度: §r§d7\n §f更新時間: §e%s",
-                "§e緊急地震速報 (予報)", "§e能登半島沖で震度§d7§eの地震");
+                "§e緊急地震速報 (予報) ", "§e能登半島沖で震度§d7§eの地震");
     }
 
     @Test
@@ -102,23 +101,24 @@ class MceewParserCharacterizationTest {
         assertJmaType("緊急地震速報（予報）", true, false, true, false, "予報|訓練 (最終報)|");
         assertJmaType("緊急地震速報（予報）", false, true, false, false, "予報|仮定震源|");
         assertJmaType("緊急地震速報（予報）", false, true, true, false, "予報|仮定震源 (最終報)|");
-        assertJmaType("緊急地震速報（警報）", true, true, true, true, "警報|取消|");
+        assertJmaType("緊急地震速報（警報）", true, true, true, true, "警報|訓練 (取消)|");
     }
 
     @Test
-    void currentDepthFallbacksAndJmaNullDepthBehaviorArePreserved() {
+    void nullDepthIsDisplayedAsUnknown() {
         for (String fixture : List.of("sc_eew", "cenc_eew", "cq_eew")) {
             JsonObject payload = freshObject(fixture);
             payload.add("Depth", null);
             MceewCharacterizationSupport.Harness harness = compactDepthHarness(fixture);
             harness.route(payload.toString());
-            assertEquals(List.of("10km"), harness.console, fixture);
+            assertEquals(List.of("不明"), harness.console, fixture);
         }
 
         JsonObject jma = freshObject("jma_eew");
         jma.add("Depth", null);
         MceewCharacterizationSupport.Harness harness = compactDepthHarness("jma_eew");
-        assertThrows(UnsupportedOperationException.class, () -> harness.route(jma.toString()));
+        harness.route(jma.toString());
+        assertEquals(List.of("不明"), harness.console);
     }
 
     @Test
@@ -126,17 +126,20 @@ class MceewParserCharacterizationTest {
         MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
         JsonObject jma = MceewCharacterizationSupport.fixture("jma_eqlist");
         JsonObject cenc = MceewCharacterizationSupport.fixture("cenc_eqlist");
+        cenc.getAsJsonObject("No1").addProperty("type", "automatic");
         harness.route(jma.toString());
         harness.route(cenc.toString());
         jma.addProperty("md5", "11111111111111111111111111111111");
+        jma.getAsJsonObject("No1").addProperty("max_lpgm", "0");
         cenc.addProperty("md5", "22222222222222222222222222222222");
+        cenc.getAsJsonObject("No1").addProperty("type", "reviewed");
         harness.route(jma.toString());
         harness.route(cenc.toString());
 
         assertEquals("§e地震情報\n §e2024年01月01日 16時10分08秒 §f発生\n"
                         + " §f震央: §e能登半島沖 (北緯: §e37.6度 東経: §e137.2度)\n"
                         + " §fマグニチュード: §e7.4\n §f深さ: §e10km\n §f最大震度: §r§d7\n"
-                        + " §f津波情報: §e津波警報等（大津波警報・津波警報あるいは津波注意報）を発表中",
+                        + " §f気象庁コメント: §e津波警報等（大津波警報・津波警報あるいは津波注意報）を発表中",
                 harness.console.get(0));
         assertEquals("§e中国地震台网 (正式测定)\n §e2026年08月09日 12時34分56秒 §f发生\n"
                         + " §f震中: §e四川测试地区 (北纬: §e30.1度 东经: §e120.2度)\n"

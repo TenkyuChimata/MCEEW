@@ -14,9 +14,9 @@ class LegacyTextFormatterTest {
     }
 
     @Test
-    void depthSuffixPreservesSimpleStringConcatenation() {
+    void unknownDepthHasNoKilometerSuffix() {
         assertEquals("10km", LegacyTextFormatter.depthKilometers("10"));
-        assertEquals("nullkm", LegacyTextFormatter.depthKilometers(null));
+        assertEquals("不明", LegacyTextFormatter.depthKilometers(null));
     }
 
     @Test
@@ -59,7 +59,7 @@ class LegacyTextFormatterTest {
                 LegacyTextFormatter.jmaReportType(true, false, true, false));
         assertEquals("仮定震源 (最終報)",
                 LegacyTextFormatter.jmaReportType(false, true, true, false));
-        assertEquals("取消", LegacyTextFormatter.jmaReportType(true, true, true, true));
+        assertEquals("訓練 (取消)", LegacyTextFormatter.jmaReportType(true, true, true, true));
     }
 
     @Test

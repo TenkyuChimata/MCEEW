@@ -5,7 +5,7 @@ Velocity, BungeeCord, and Waterfall proxy networks.
 
 ## Features
 
-* Receives JMA, CENC, Sichuan, Fujian, CWA, and Chongqing earthquake warnings
+* Receives JMA, CENC, Sichuan, Fujian and Chongqing earthquake warnings and supports the historical CWA payload
 * Receives final earthquake-list reports from JMA and CENC
 * Delivers configurable chat and title notifications; Bukkit and Velocity also
   support their configured sound channel
@@ -13,6 +13,40 @@ Velocity, BungeeCord, and Waterfall proxy networks.
 * Provides cached earthquake information and safe configuration reload commands
 * Supports standalone Spigot/Paper/Folia servers, Velocity proxies, and a
   BungeeCord build compatible with the final Waterfall release
+
+## Wolfx reports and message templates
+
+Each installation uses one `all_eew` connection. On connection or reconnection it requests
+the JMA and CENC earthquake lists. The first valid head from each list fills the
+`/eew info` cache silently. Changes to older rows leave the current head silent. A new
+head or a correction to its published details can trigger a notification. If the JMA
+list promotes an older event after a withdrawal, the cache follows the list silently.
+
+Real-time reports are tracked separately by feed and EventID, with origin time as the
+fallback for older messages. JMA's public warnings and forecast bulletins have separate
+serial numbers. A cancellation closes the event even without a serial number.
+Replays and earlier reports are suppressed. The freshness
+window is ten minutes from issue time in the source's time zone. JMA uses `isWarn`
+for alert permissions and templates, with the legacy title as a fallback. CWA routing
+and settings remain available for historical payloads. Wolfx currently documents seven
+public feeds used by MCEEW.
+
+| Placeholder | Reports | Value |
+| --- | --- | --- |
+| `%event_id%` | EEW and lists | Source event ID, empty when absent |
+| `%code_type%` | JMA EEW | JMA's issue category |
+| `%warn_areas%` | JMA EEW | Up to eight distinct warning areas and a count of additional areas |
+| `%origin_label%` | JMA EEW | `発生` for origin time or `検知` for level-method detection time |
+| `%max_lpgm%` | JMA list and info | Observed long-period ground motion class, including `0`. Empty when unavailable |
+| `%report_time%` | EEW and CENC list | Source issue time, empty in older CENC list payloads |
+
+Existing message templates remain usable. For a custom JMA EEW template that labels
+`%origin_time%` as occurrence time, use `%origin_time% %origin_label%` to cover
+level-method reports. Unknown depths display as `不明`. JMA's fixed assumed values
+display as `仮定値`.
+
+Protocol references are the [Wolfx Open API](https://wolfx.jp/docs/open-api) and
+[WebSocket guide](https://wolfx.jp/docs/websocket).
 
 ## Choose the correct artifact
 

@@ -14,9 +14,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import jp.wolfx.mceew.BungeeMessageProcessor.Outcome;
-import jp.wolfx.mceew.BungeeMessageProcessor.ProcessingPolicy;
-import jp.wolfx.mceew.BungeeMessageProcessor.ProcessingResult;
+import jp.wolfx.mceew.WolfxMessageProcessor.Outcome;
+import jp.wolfx.mceew.WolfxMessageProcessor.ProcessingPolicy;
+import jp.wolfx.mceew.WolfxMessageProcessor.ProcessingResult;
 import jp.wolfx.mceew.message.WolfxMessageRouter;
 import org.junit.jupiter.api.Test;
 

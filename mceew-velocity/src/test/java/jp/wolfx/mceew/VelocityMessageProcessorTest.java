@@ -15,8 +15,8 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import jp.wolfx.mceew.VelocityMessageProcessor.Outcome;
-import jp.wolfx.mceew.VelocityMessageProcessor.ProcessingResult;
+import jp.wolfx.mceew.WolfxMessageProcessor.Outcome;
+import jp.wolfx.mceew.WolfxMessageProcessor.ProcessingResult;
 import jp.wolfx.mceew.message.WolfxMessageRouter;
 import org.junit.jupiter.api.Test;
 
@@ -86,7 +86,7 @@ class VelocityMessageProcessorTest {
     }
 
     @Test
-    void productionFreshnessHelperPreservesInvalidTimestampAsFresh() {
+    void productionFreshnessRejectsInvalidTimestamp() {
         JsonObject payload = JsonParser.parseString(fixture("jma_eew")).getAsJsonObject();
         payload.addProperty("AnnouncedTime", "not-a-timestamp");
         VelocityMessageProcessor processor = new VelocityMessageProcessor(
@@ -94,8 +94,8 @@ class VelocityMessageProcessorTest {
 
         ProcessingResult result = processor.process(payload.toString());
 
-        assertEquals(Outcome.FRESH_REALTIME, result.outcome());
-        assertNotNull(result.realtimeEvent());
+        assertEquals(Outcome.STALE_REALTIME, result.outcome());
+        assertNull(result.realtimeEvent());
     }
 
     @Test
@@ -112,6 +112,7 @@ class VelocityMessageProcessorTest {
         String initial = fixture("jma_eqlist");
         JsonObject changed = JsonParser.parseString(initial).getAsJsonObject();
         changed.addProperty("md5", "cccccccccccccccccccccccccccccccc");
+        changed.getAsJsonObject("No1").addProperty("location", "updated");
 
         assertEquals(Outcome.CACHE_FIRST_VALUE, processor.process(initial).outcome());
         assertTrue(processor.hasJmaCacheValue());
@@ -125,6 +126,7 @@ class VelocityMessageProcessorTest {
         String initial = fixture("cenc_eqlist");
         JsonObject changed = JsonParser.parseString(initial).getAsJsonObject();
         changed.addProperty("md5", "dddddddddddddddddddddddddddddddd");
+        changed.getAsJsonObject("No1").addProperty("location", "updated");
 
         assertEquals(Outcome.CACHE_FIRST_VALUE, processor.process(initial).outcome());
         assertTrue(processor.hasCencCacheValue());

@@ -19,7 +19,12 @@
 # %depth% Earthquake depth
 # %shindo% Earthquake intensity
 # %type% 仮定震源 or 最終報 or 訓練 or 仮定震源 (最終報) or 訓練 (最終報) or 取消
-# %info% Tsunami information
+# %info% Official JMA comment (may include a tsunami outlook)
+# %event_id% Wolfx event ID when available
+# %code_type% JMA EEW issue category
+# %warn_areas% JMA warning areas (up to eight names)
+# %origin_label% JMA EEW origin or level-method detection time label
+# %max_lpgm% JMA list observed long-period ground motion class (0-4, empty if unavailable)
 # \n New line
 ########################
 
@@ -64,9 +69,9 @@ notifications:
     # Japan JMA EEW alert report
     jma_alert:
       # Set the chat message format
-      message: "&c緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
+      message: "&c緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f%origin_label%\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
       # Set the title message format
-      title: "&c緊急地震速報 (%flag%)"
+      title: "&c緊急地震速報 (%flag%) %type%"
       # Set the subtitle message format
       subtitle: "&e%region%で震度%shindo%&eの地震"
       # Japan JMA EEW alert sound
@@ -80,8 +85,8 @@ notifications:
 
     # Japan JMA EEW forecast report
     jma_forecast:
-      message: "&e緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
-      title: "&e緊急地震速報 (%flag%)"
+      message: "&e緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f%origin_label%\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
+      title: "&e緊急地震速報 (%flag%) %type%"
       subtitle: "&e%region%で震度%shindo%&eの地震"
       # Japan JMA EEW forecast sound
       sound:
@@ -149,7 +154,7 @@ notifications:
       # Enable Japan JMA report broadcast
       broadcast: true
       # Set the chat message format
-      message: "&e地震情報\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f津波情報: &e%info%"
+      message: "&e地震情報\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f気象庁コメント: &e%info%"
 
     # China CENC report
     cenc_eqlist:

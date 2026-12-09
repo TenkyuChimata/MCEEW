@@ -48,6 +48,21 @@ class WebSocketConnectionManagerTest {
     }
 
     @Test
+    void oversizedFragmentedMessageIsDiscardedUntilItsEnd() {
+        FakeConnector connector = new FakeConnector(false);
+        List<String> messages = new ArrayList<>();
+        WebSocketConnectionManager manager = manager(connector, new FakeDelayScheduler(), null, messages::add);
+        manager.start();
+        Attempt attempt = connector.attempts.get(0);
+        attempt.listener.onText(attempt.socket, "x".repeat(WebSocketConnectionManager.MAX_TEXT_CHARACTERS), false);
+        attempt.listener.onText(attempt.socket, "overflow", false);
+        attempt.listener.onText(attempt.socket, "end", true);
+        attempt.listener.onText(attempt.socket, "next message", true);
+        assertEquals(List.of("next message"), messages);
+        assertEquals(5, attempt.socket.requestCalls.get());
+    }
+
+    @Test
     void rejectedApplicationMessageDoesNotDisconnectOrStopConsumption() {
         FakeDelayScheduler scheduler = new FakeDelayScheduler();
         FakeConnector connector = new FakeConnector(false);

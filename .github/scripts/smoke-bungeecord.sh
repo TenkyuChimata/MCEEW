@@ -21,8 +21,10 @@ fi
 mkdir -p "$runtime/plugins/MCEEW"
 cp "$plugin_jar" "$runtime/plugins/"
 cp "$proxy_jar" "$runtime/proxy.jar"
-unzip -p "$plugin_jar" config.yml > "$runtime/plugins/MCEEW/config.yml"
-sed -i '0,/enabled: true/s//enabled: false/' "$runtime/plugins/MCEEW/config.yml"
+unzip -p "$plugin_jar" config.yml | awk '
+  /^  enabled: true$/ && !disabled { sub(/true/, "false"); disabled = 1 }
+  { print }
+' > "$runtime/plugins/MCEEW/config.yml"
 mkdir -p "$runtime/plugins/bStats"
 cat > "$runtime/plugins/bStats/config.yml" <<'EOF'
 enabled: false
@@ -36,6 +38,8 @@ EOF
 # The MCEEW smoke exercises only the plugin and avoids unrelated module downloads.
 printf 'version: 2\nmodules: []\n' > "$runtime/modules.yml"
 
+# Bind this disposable proxy only to loopback on an available port.
+printf 'listeners:\n- host: 127.0.0.1:0\n' > "$runtime/config.yml"
 cd "$runtime"
 set -o pipefail
 (sleep 6; echo eew; echo mceew; echo 'eew info jma'; echo 'eew info cenc'; \

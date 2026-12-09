@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.velocitypowered.api.permission.Tristate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -330,6 +334,7 @@ class VelocityNotificationOrchestrationTest {
         String initial = fixture(name);
         JsonObject changed = JsonParser.parseString(initial).getAsJsonObject();
         changed.addProperty("md5", String.valueOf(changedMd5Character).repeat(32));
+        changed.getAsJsonObject("No1").addProperty("magnitude", "5.5");
         fixture.connector.attempt(0).message(initial);
         fixture.connector.attempt(0).message(initial);
         fixture.connector.attempt(0).message(changed.toString());
@@ -361,10 +366,13 @@ class VelocityNotificationOrchestrationTest {
 
     private static String freshFixture(String name) {
         JsonObject payload = JsonParser.parseString(fixture(name)).getAsJsonObject();
+        payload.addProperty("EventID", UUID.randomUUID().toString());
         if ("jma_eew".equals(name)) {
-            payload.addProperty("AnnouncedTime", "not-a-timestamp");
+            payload.addProperty("AnnouncedTime", ZonedDateTime.now(ZoneId.of("Asia/Tokyo"))
+                    .format(DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")));
         } else {
-            payload.addProperty("ReportTime", "not-a-timestamp");
+            payload.addProperty("ReportTime", ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         }
         return payload.toString();
     }

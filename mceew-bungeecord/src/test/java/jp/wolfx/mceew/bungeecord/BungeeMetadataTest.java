@@ -51,7 +51,7 @@ class BungeeMetadataTest {
         String pom = Files.readString(root.resolve("mceew-bungeecord/pom.xml"));
 
         assertTrue(pom.contains("<java.version>11</java.version>"));
-        assertTrue(pom.contains("<bungeecord.api.version>1.21-R0.4-SNAPSHOT"
+        assertTrue(pom.contains("<bungeecord.api.version>1.21-R0.4"
                 + "</bungeecord.api.version>"));
         assertTrue(pom.contains("<artifactId>bungeecord-api</artifactId>"));
         assertTrue(pom.contains("<scope>provided</scope>"));

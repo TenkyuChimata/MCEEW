@@ -48,6 +48,7 @@ class MceewMessageRoutingTest {
         MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
         JsonObject jma = MceewCharacterizationSupport.fixture("jma_eqlist");
         JsonObject cenc = MceewCharacterizationSupport.fixture("cenc_eqlist");
+        cenc.getAsJsonObject("No1").addProperty("type", "automatic");
 
         harness.route(jma.toString());
         harness.route(cenc.toString());
@@ -57,7 +58,9 @@ class MceewMessageRoutingTest {
         assertTrue(harness.console.isEmpty(), "first list snapshots are bootstrap-only");
 
         jma.addProperty("md5", "cccccccccccccccccccccccccccccccc");
+        jma.getAsJsonObject("No1").addProperty("max_lpgm", "0");
         cenc.addProperty("md5", "dddddddddddddddddddddddddddddddd");
+        cenc.getAsJsonObject("No1").addProperty("type", "reviewed");
         harness.route(jma.toString());
         assertEquals(List.of("mceew.notify.all", "mceew.notify.jma.eqlist"),
                 List.copyOf(harness.player.queriedPermissions));
@@ -153,11 +156,14 @@ class MceewMessageRoutingTest {
                 MceewCharacterizationSupport.harness(configuration);
         JsonObject jma = MceewCharacterizationSupport.fixture("jma_eqlist");
         JsonObject cenc = MceewCharacterizationSupport.fixture("cenc_eqlist");
+        cenc.getAsJsonObject("No1").addProperty("type", "automatic");
 
         harness.route(jma.toString());
         harness.route(cenc.toString());
         jma.addProperty("md5", "cccccccccccccccccccccccccccccccc");
+        jma.getAsJsonObject("No1").addProperty("max_lpgm", "0");
         cenc.addProperty("md5", "dddddddddddddddddddddddddddddddd");
+        cenc.getAsJsonObject("No1").addProperty("type", "reviewed");
         harness.route(jma.toString());
         harness.route(cenc.toString());
 

@@ -3,7 +3,6 @@ package jp.wolfx.mceew.format;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PlaceholderRendererTest {
     @Test
@@ -28,22 +27,22 @@ class PlaceholderRendererTest {
     }
 
     @Test
-    void repeatedPlaceholdersAndReplacementOrderRemainObservable() {
-        assertEquals("5.0|5.0", PlaceholderRenderer.render(
+    void replacementsAreNeverInterpretedAsTemplateTokens() {
+        assertEquals("%mag%|%mag%", PlaceholderRenderer.render(
                 "%region%|%region%",
                 "%region%", "%mag%",
                 "%mag%", "5.0"));
     }
 
     @Test
-    void dollarReplacementPreservesReplaceAllFailure() {
-        assertThrows(IndexOutOfBoundsException.class, () -> PlaceholderRenderer.render(
+    void dollarReplacementIsLiteral() {
+        assertEquals("$1", PlaceholderRenderer.render(
                 "%region%", "%region%", "$1"));
     }
 
     @Test
-    void backslashReplacementIsStillConsumedByReplaceAll() {
-        assertEquals("AB", PlaceholderRenderer.render(
+    void backslashReplacementIsLiteral() {
+        assertEquals("A\\B", PlaceholderRenderer.render(
                 "%region%", "%region%", "A\\B"));
     }
 }

@@ -19,7 +19,12 @@
 # %depth% Earthquake depth
 # %shindo% Earthquake intensity
 # %type% 仮定震源 or 最終報 or 訓練 or 仮定震源 (最終報) or 訓練 (最終報) or 取消
-# %info% Tsunami information
+# %info% Official JMA comment (may include a tsunami outlook)
+# %event_id% Wolfx event ID when available
+# %code_type% JMA EEW issue category
+# %warn_areas% JMA warning areas (up to eight names)
+# %origin_label% JMA EEW origin or level-method detection time label
+# %max_lpgm% JMA list observed long-period ground motion class (0-4, empty if unavailable)
 # \n New line
 ########################
 
@@ -60,19 +65,19 @@ Message:
   # Japan JMA EEW alert report
   Alert:
     # Set the chat message format
-    broadcast: "&c緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
+    broadcast: "&c緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f%origin_label%\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
     # Set the title message format
-    title: "&c緊急地震速報 (%flag%)"
+    title: "&c緊急地震速報 (%flag%) %type%"
     # Set the subtitle message format
     subtitle: "&e%region%で震度%shindo%&eの地震"
   # Japan JMA EEW forecast report
   Forecast:
-    broadcast: "&e緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
-    title: "&e緊急地震速報 (%flag%)"
+    broadcast: "&e緊急地震速報 (%flag%) | 第%num%報 %type%\n &e%origin_time% &f%origin_label%\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f更新時間: &e%report_time%"
+    title: "&e緊急地震速報 (%flag%) %type%"
     subtitle: "&e%region%で震度%shindo%&eの地震"
   # Japan JMA earthquake report
   Jma:
-    broadcast: "&e地震情報\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f津波情報: &e%info%"
+    broadcast: "&e地震情報\n &e%origin_time% &f発生\n &f震央: &e%region% (北緯: &e%lat%度 東経: &e%lon%度)\n &fマグニチュード: &e%mag%\n &f深さ: &e%depth%\n &f最大震度: &r%shindo%\n &f気象庁コメント: &e%info%"
   # China CENC report
   Cenc:
     broadcast: "&e中国地震台网 (%flag%)\n &e%origin_time% &f发生\n &f震中: &e%region% (北纬: &e%lat%度 东经: &e%lon%度)\n &f震级: &e%mag%\n &f深度: &e%depth%\n &f最大烈度: &r%shindo%"

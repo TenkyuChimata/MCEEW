@@ -23,6 +23,7 @@ public final class WebSocketConnectionManager {
     static final String CENC_QUERY = "query_cenceqlist";
     static final long BOOTSTRAP_QUERY_INTERVAL_MILLIS = 1200L;
     static final List<String> BOOTSTRAP_QUERIES = List.of(JMA_QUERY, CENC_QUERY);
+    static final int MAX_TEXT_CHARACTERS = 1024 * 1024;
     static final long CONNECT_TIMEOUT_MILLIS = 20_000L;
     static final long KEEPALIVE_INTERVAL_MILLIS = 30_000L;
     static final long KEEPALIVE_TIMEOUT_MILLIS = 15_000L;
@@ -642,6 +643,7 @@ public final class WebSocketConnectionManager {
         private final long token;
         private final boolean reconnectAttempt;
         private final StringBuilder messageBuffer = new StringBuilder();
+        private boolean discardText;
 
         private ConnectionListener(long token, boolean reconnectAttempt) {
             this.token = token;
@@ -695,6 +697,16 @@ public final class WebSocketConnectionManager {
             }
             recordInboundActivity(token, socket);
             try {
+                if (!discardText && data.length() > MAX_TEXT_CHARACTERS - messageBuffer.length()) {
+                    discardText = true;
+                    messageBuffer.setLength(0);
+                    logger.warning("Ignoring oversized Wolfx WebSocket message.");
+                }
+                if (discardText) {
+                    discardText = !last;
+                    requestNext(token, socket);
+                    return CompletableFuture.completedFuture(null);
+                }
                 messageBuffer.append(data);
                 if (last) {
                     String completeMessage = messageBuffer.toString();

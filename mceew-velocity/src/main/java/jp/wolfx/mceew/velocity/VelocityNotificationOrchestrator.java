@@ -4,10 +4,8 @@ import java.util.Objects;
 import jp.wolfx.mceew.VelocityMessageProcessor;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
-import jp.wolfx.mceew.message.FujianEewEvent;
 import jp.wolfx.mceew.message.JmaEewEvent;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
-import jp.wolfx.mceew.message.RegionalEewEvent;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
@@ -152,68 +150,12 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
     }
 
     private VelocityNotificationEvent realtime(RealtimeEewEvent event) {
-        if (event instanceof JmaEewEvent) {
-            return jma((JmaEewEvent) event);
-        }
-        if (event instanceof FujianEewEvent) {
-            return fujian((FujianEewEvent) event);
-        }
-        if (event instanceof RegionalEewEvent) {
-            return regional((RegionalEewEvent) event);
-        }
-        throw new IllegalArgumentException("Unsupported realtime event: " + event.getClass().getName());
-    }
-
-    private VelocityNotificationEvent jma(JmaEewEvent event) {
-        NotificationSource source = "警報".equals(event.getFlag())
-                ? NotificationSource.JMA_ALERT
-                : NotificationSource.JMA_FORECAST;
-        NotificationProfile alert = config.source(NotificationSource.JMA_ALERT).profile();
-        NotificationProfile forecast = config.source(NotificationSource.JMA_FORECAST).profile();
-        String originTime = formatTime(
-                JMA_TIME_PATTERN, "Asia/Tokyo", event.getOriginTime());
-        String depth = LegacyTextFormatter.depthKilometers(event.getDepth());
-        String shindo = LegacyTextFormatter.shindo(event.getMaximumIntensity());
-        String reportType = LegacyTextFormatter.jmaReportType(
-                event.isTraining(), event.isAssumption(),
-                event.isFinalReport(), event.isCancelled());
-        return deferred(source, VelocityNotificationEvent.DeliveryStyle.JMA, channels ->
-                NotificationIntentFactory.jma(
-                        event.getFlag(), event.getReportTime(), originTime,
-                        event.getReportNumber(), event.getLatitude(), event.getLongitude(),
-                        event.getRegion(), event.getMagnitude(), depth, shindo, reportType,
-                        channels.chat(), channels.title(), channels.sound(), alert, forecast));
-    }
-
-    private VelocityNotificationEvent fujian(FujianEewEvent event) {
-        NotificationProfile profile = config.source(NotificationSource.FUJIAN_EEW).profile();
-        String originTime = formatTime(
-                CHINA_TIME_PATTERN, "Asia/Shanghai", event.getOriginTime());
-        String reportType = LegacyTextFormatter.finalReportType(event.isFinalReport());
-        return deferred(NotificationSource.FUJIAN_EEW,
-                VelocityNotificationEvent.DeliveryStyle.REGIONAL,
-                channels -> NotificationIntentFactory.fujian(
-                        event.getReportTime(), originTime, event.getReportNumber(),
-                        event.getLatitude(), event.getLongitude(), event.getRegion(),
-                        event.getMagnitude(), reportType,
-                        channels.chat(), channels.title(), channels.sound(), profile));
-    }
-
-    private VelocityNotificationEvent regional(RegionalEewEvent event) {
-        NotificationSource source = notificationSource(event.getSource());
+        NotificationSource source = event.notificationSource();
         NotificationProfile profile = config.source(source).profile();
-        String originTime = formatTime(
-                CHINA_TIME_PATTERN, "Asia/Shanghai", event.getOriginTime());
-        String depth = LegacyTextFormatter.depthKilometers(event.getDepth());
-        String intensity = event.getSource() == RegionalEewEvent.Source.CWA
-                ? LegacyTextFormatter.shindo(event.getMaximumIntensity())
-                : LegacyTextFormatter.intensity(event.getMaximumIntensity());
-        return deferred(source, VelocityNotificationEvent.DeliveryStyle.REGIONAL,
-                channels -> NotificationIntentFactory.regional(
-                        source, event.getReportTime(), originTime, event.getReportNumber(),
-                        event.getLatitude(), event.getLongitude(), event.getRegion(),
-                        event.getMagnitude(), depth, intensity,
-                        channels.chat(), channels.title(), channels.sound(), profile));
+        VelocityNotificationEvent.DeliveryStyle style = event instanceof JmaEewEvent
+                ? VelocityNotificationEvent.DeliveryStyle.JMA : VelocityNotificationEvent.DeliveryStyle.REGIONAL;
+        return deferred(source, style, channels -> NotificationIntentFactory.fromRealtime(
+                event, config.timeFormat(), channels.chat(), channels.title(), channels.sound(), profile));
     }
 
     private VelocityNotificationEvent earthquakeList(
@@ -232,20 +174,6 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
                 inputPattern, config.timeFormat(), timezone, value);
     }
 
-    private static NotificationSource notificationSource(RegionalEewEvent.Source source) {
-        switch (source) {
-            case SICHUAN:
-                return NotificationSource.SICHUAN_EEW;
-            case CWA:
-                return NotificationSource.CWA_EEW;
-            case CENC:
-                return NotificationSource.CENC_EEW;
-            case CHONGQING:
-                return NotificationSource.CHONGQING_EEW;
-            default:
-                throw new IllegalStateException("Unhandled regional source: " + source);
-        }
-    }
 
     private static VelocityNotificationEvent deferred(
             NotificationSource source,

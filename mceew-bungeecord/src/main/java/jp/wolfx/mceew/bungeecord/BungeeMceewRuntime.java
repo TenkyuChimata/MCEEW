@@ -214,10 +214,10 @@ final class BungeeMceewRuntime implements AutoCloseable {
         String template = LegacyTextFormatter.legacyColors(settings.message());
         return source == NotificationSource.JMA_EARTHQUAKE_LIST
                 ? messageProcessor.latestJmaEarthquakeList()
-                        .map(presentation -> presentation.render(template))
+                        .map(presentation -> presentation.render(template, generation.config.timeFormat()))
                         .orElse(INFORMATION_NOT_AVAILABLE)
                 : messageProcessor.latestCencEarthquakeList()
-                        .map(presentation -> presentation.render(template))
+                        .map(presentation -> presentation.render(template, generation.config.timeFormat()))
                         .orElse(INFORMATION_NOT_AVAILABLE);
     }
 

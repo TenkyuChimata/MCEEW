@@ -32,23 +32,23 @@ class EarthquakeTimeFormatterTest {
     }
 
     @Test
-    void freshnessUsesAbsoluteTruncatedMinutesAndTheInclusiveBoundary() {
+    void freshnessUsesAbsoluteDurationAndTheInclusiveBoundary() {
         ZonedDateTime now = ZonedDateTime.of(2026, 8, 12, 14, 30, 0, 0, TOKYO);
 
         assertTrue(fresh(now, now));
         assertTrue(fresh(now.minusMinutes(9).minusSeconds(59), now));
         assertTrue(fresh(now.minusMinutes(10), now));
-        assertTrue(fresh(now.minusMinutes(10).minusSeconds(1), now));
+        assertFalse(fresh(now.minusMinutes(10).minusSeconds(1), now));
         assertFalse(fresh(now.minusMinutes(11), now));
         assertTrue(fresh(now.plusMinutes(9).plusSeconds(59), now));
-        assertTrue(fresh(now.plusMinutes(10).plusSeconds(1), now));
+        assertFalse(fresh(now.plusMinutes(10).plusSeconds(1), now));
         assertFalse(fresh(now.plusMinutes(11), now));
     }
 
     @Test
-    void invalidTimestampPreservesTheCurrentFreshnessBehavior() {
+    void invalidTimestampIsNotFresh() {
         ZonedDateTime now = ZonedDateTime.of(2026, 8, 12, 14, 30, 0, 0, TOKYO);
-        assertTrue(EarthquakeTimeFormatter.isFresh(
+        assertFalse(EarthquakeTimeFormatter.isFresh(
                 "not-a-time", "yyyy/MM/dd HH:mm:ss", TOKYO, now));
     }
 

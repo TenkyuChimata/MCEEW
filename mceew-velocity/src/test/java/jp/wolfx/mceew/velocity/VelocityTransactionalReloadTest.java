@@ -14,6 +14,10 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -155,8 +159,8 @@ class VelocityTransactionalReloadTest {
 
         writeConfig(harness.dataDirectory, eqlistConfig(true, true));
         assertEquals(List.of(MCEEWVelocity.ReloadOutcome.SUCCESS), harness.reload());
-        runtime.processApplicationMessage(changedEqlist("jma_eqlist", 'a', "通知再開"));
-        runtime.processApplicationMessage(changedEqlist("cenc_eqlist", 'b', "通知恢复"));
+        runtime.processApplicationMessage(changedEqlist("jma_eqlist", '1', "通知再開"));
+        runtime.processApplicationMessage(changedEqlist("cenc_eqlist", '2', "通知恢复"));
         harness.environment.scheduler().runAll();
 
         assertEquals(4, player.messages().size());
@@ -486,14 +490,13 @@ class VelocityTransactionalReloadTest {
     }
 
     private static String freshFixture(String name) {
-        String payload = fixture(name);
-        return "jma_eew".equals(name)
-                ? payload.replaceFirst(
-                        "\"AnnouncedTime\"\\s*:\\s*\"[^\"]*\"",
-                        "\"AnnouncedTime\":\"not-a-timestamp\"")
-                : payload.replaceFirst(
-                        "\"ReportTime\"\\s*:\\s*\"[^\"]*\"",
-                        "\"ReportTime\":\"not-a-timestamp\"");
+        JsonObject payload = JsonParser.parseString(fixture(name)).getAsJsonObject();
+        boolean jma = "jma_eew".equals(name);
+        payload.addProperty("EventID", UUID.randomUUID().toString());
+        payload.addProperty(jma ? "AnnouncedTime" : "ReportTime",
+                ZonedDateTime.now(ZoneId.of(jma ? "Asia/Tokyo" : "Asia/Shanghai"))
+                        .format(DateTimeFormatter.ofPattern(jma ? "yyyy/MM/dd HH:mm:ss" : "yyyy-MM-dd HH:mm:ss")));
+        return payload.toString();
     }
 
     private static String changedEqlist(String name, char md5Character, String region) {

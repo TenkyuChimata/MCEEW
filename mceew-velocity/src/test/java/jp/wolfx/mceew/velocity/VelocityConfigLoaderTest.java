@@ -71,7 +71,7 @@ class VelocityConfigLoaderTest {
         assertEquals("§e地震情報\n §e%origin_time% §f発生\n"
                         + " §f震央: §e%region% (北緯: §e%lat%度 東経: §e%lon%度)\n"
                         + " §fマグニチュード: §e%mag%\n §f深さ: §e%depth%\n"
-                        + " §f最大震度: §r%shindo%\n §f津波情報: §e%info%",
+                        + " §f最大震度: §r%shindo%\n §f気象庁コメント: §e%info%",
                 notifications.source(NotificationSource.JMA_EARTHQUAKE_LIST)
                         .earthquakeListTemplate());
         assertEquals("§e中国地震台网 (%flag%)\n §e%origin_time% §f发生\n"
@@ -252,7 +252,7 @@ class VelocityConfigLoaderTest {
                         + " §f最大震度: §r§c6弱\n"
                         + " §f更新時間: §ereport",
                 intent.getChat().render());
-        assertEquals("§c緊急地震速報 (警報)", intent.getTitle().renderTitle());
+        assertEquals("§c緊急地震速報 (警報) 最終報", intent.getTitle().renderTitle());
     }
 
     @Test

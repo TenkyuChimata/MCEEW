@@ -7,6 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 import java.io.IOException;
 import java.net.http.WebSocket;
 import java.nio.file.Files;
@@ -448,7 +452,9 @@ class BungeeLifecycleHardeningTest {
 
     private static String freshFixture(String name) {
         JsonObject payload = JsonParser.parseString(fixture(name)).getAsJsonObject();
-        payload.addProperty("ReportTime", "not-a-timestamp");
+        payload.addProperty("EventID", UUID.randomUUID().toString());
+        payload.addProperty("ReportTime", ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         return payload.toString();
     }
 

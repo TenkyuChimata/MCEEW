@@ -20,33 +20,31 @@ class MceewFormattingCharacterizationTest {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
 
     @Test
-    void freshnessUsesAbsoluteTruncatedMinutesAndInclusiveTenMinuteBoundary() {
+    void freshnessUsesAbsoluteDurationAndInclusiveTenMinuteBoundary() {
         MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
         ZonedDateTime now = ZonedDateTime.of(2026, 8, 12, 14, 30, 0, 0, TOKYO);
 
         assertTrue(fresh(harness, now, now));
         assertTrue(fresh(harness, now.minusMinutes(9).minusSeconds(59), now));
         assertTrue(fresh(harness, now.minusMinutes(10), now));
-        assertTrue(fresh(harness, now.minusMinutes(10).minusSeconds(1), now),
-                "Duration.toMinutes truncates 10m01s to 10");
+        assertFalse(fresh(harness, now.minusMinutes(10).minusSeconds(1), now));
         assertFalse(fresh(harness, now.minusMinutes(11), now));
         assertTrue(fresh(harness, now.plusMinutes(9).plusSeconds(59), now));
-        assertTrue(fresh(harness, now.plusMinutes(10).plusSeconds(1), now),
-                "future timestamps use the same absolute/truncated-minute rule");
+        assertFalse(fresh(harness, now.plusMinutes(10).plusSeconds(1), now));
         assertFalse(fresh(harness, now.plusMinutes(11), now));
     }
 
     @Test
-    void invalidTimestampPreservesCurrentFreshnessBehavior() {
+    void invalidTimestampIsNotFresh() {
         MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
         ZonedDateTime now = ZonedDateTime.of(2026, 8, 12, 14, 30, 0, 0, TOKYO);
 
-        assertTrue(harness.runtime.isFresh(
+        assertFalse(harness.runtime.isFresh(
                 "not-a-time", "yyyy/MM/dd HH:mm:ss", TOKYO, now));
     }
 
     @Test
-    void staleRealtimePayloadIsIgnoredAndInvalidTimestampIsCurrentlyAccepted() {
+    void staleAndInvalidReportTimesAreIgnored() {
         MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
         JsonObject payload = MceewCharacterizationSupport.fixture("jma_eew");
         payload.addProperty("AnnouncedTime", "2000/01/01 00:00:00");
@@ -55,7 +53,7 @@ class MceewFormattingCharacterizationTest {
 
         payload.addProperty("AnnouncedTime", "invalid");
         harness.route(payload.toString());
-        assertEquals(1, harness.console.size());
+        assertTrue(harness.console.isEmpty());
     }
 
     @Test
@@ -122,7 +120,7 @@ class MceewFormattingCharacterizationTest {
     }
 
     @Test
-    void dollarInPlaceholderReplacementPreservesCurrentReplaceAllFailure() {
+    void dollarInRegionIsLiteral() {
         YamlConfiguration config = MceewCharacterizationSupport.defaultConfiguration();
         config.set("Message.Alert.broadcast", "%region%");
         config.set("Action.title", false);
@@ -132,11 +130,12 @@ class MceewFormattingCharacterizationTest {
         JsonObject payload = freshJma();
         payload.addProperty("Hypocenter", "$1");
 
-        assertThrows(IndexOutOfBoundsException.class, () -> harness.route(payload.toString()));
+        harness.route(payload.toString());
+        assertEquals(List.of("$1"), harness.console);
     }
 
     @Test
-    void backslashInPlaceholderReplacementIsCurrentlyConsumedByReplaceAll() {
+    void backslashInRegionIsLiteral() {
         YamlConfiguration config = MceewCharacterizationSupport.defaultConfiguration();
         config.set("Message.Alert.broadcast", "%region%");
         config.set("Message.Alert.title", "fixed");
@@ -147,8 +146,8 @@ class MceewFormattingCharacterizationTest {
         payload.addProperty("Hypocenter", "A\\B");
         harness.route(payload.toString());
 
-        assertEquals(List.of("AB"), harness.console);
-        assertEquals(List.of("AB"), harness.player.chat);
+        assertEquals(List.of("A\\B"), harness.console);
+        assertEquals(List.of("A\\B"), harness.player.chat);
     }
 
     @Test
@@ -162,10 +161,13 @@ class MceewFormattingCharacterizationTest {
                 MceewCharacterizationSupport.harness(config);
         JsonObject jma = MceewCharacterizationSupport.fixture("jma_eqlist");
         JsonObject cenc = MceewCharacterizationSupport.fixture("cenc_eqlist");
+        cenc.getAsJsonObject("No1").addProperty("type", "automatic");
         harness.route(jma.toString());
         harness.route(cenc.toString());
         jma.addProperty("md5", "11111111111111111111111111111111");
+        jma.getAsJsonObject("No1").addProperty("max_lpgm", "0");
         cenc.addProperty("md5", "22222222222222222222222222222222");
+        cenc.getAsJsonObject("No1").addProperty("type", "reviewed");
         harness.route(jma.toString());
         harness.route(cenc.toString());
 

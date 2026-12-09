@@ -1,197 +1,109 @@
 package jp.wolfx.mceew;
 
-import com.google.gson.JsonObject;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.EnumMap;
+import java.util.Objects;
+import java.util.function.Supplier;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
-import jp.wolfx.mceew.message.FujianEewEvent;
 import jp.wolfx.mceew.message.JmaEewEvent;
-import jp.wolfx.mceew.message.RegionalEewEvent;
-import jp.wolfx.mceew.message.WolfxMessageRouter;
+import jp.wolfx.mceew.message.RealtimeEewEvent;
+import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
 import jp.wolfx.mceew.notification.NotificationSource;
 import org.bukkit.configuration.file.FileConfiguration;
 
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.util.Objects;
-
-/**
- * Owns the Bukkit runtime state and the platform-neutral message processing pipeline.
- */
+/** Publishes complete configuration snapshots to command, WebSocket and scheduler threads. */
 final class BukkitMceewRuntime {
-    private static final WolfxMessageRouter MESSAGE_ROUTER =
-            new WolfxMessageRouter();
-
     private final EarthquakeInfoCache earthquakeInfoCache;
+    private final WolfxMessageProcessor processor;
     private final BukkitNotificationDispatcher notificationDispatcher;
+    private volatile Settings settings;
 
-    private boolean jpEewBoolean;
-    private boolean scEewBoolean;
-    private boolean fjEewBoolean;
-    private boolean cwaEewBoolean;
-    private boolean cencEewBoolean;
-    private boolean cqEewBoolean;
-    private boolean broadcastBool;
-    private boolean titleBool;
-    private boolean alertBool;
-    private boolean jmaEqlistBoolean;
-    private boolean cencEqlistBoolean;
-    private String timeFormat;
-    private String alertBroadcastMessage;
-    private String alertTitleMessage;
-    private String alertSubtitleMessage;
-    private String forecastBroadcastMessage;
-    private String forecastTitleMessage;
-    private String forecastSubtitleMessage;
-    private String jmaEqlistBroadcastMessage;
-    private String cencEqlistBroadcastMessage;
-    private String sichuanBroadcastMessage;
-    private String sichuanTitleMessage;
-    private String sichuanSubtitleMessage;
-    private String fjBroadcastMessage;
-    private String fjTitleMessage;
-    private String fjSubtitleMessage;
-    private String cwaBroadcastMessage;
-    private String cwaTitleMessage;
-    private String cwaSubtitleMessage;
-    private String cencBroadcastMessage;
-    private String cencTitleMessage;
-    private String cencSubtitleMessage;
-    private String cqBroadcastMessage;
-    private String cqTitleMessage;
-    private String cqSubtitleMessage;
-    private String alertAlertSoundType;
-    private double alertAlertSoundVolume;
-    private double alertAlertSoundPitch;
-    private String forecastAlertSoundType;
-    private double forecastAlertSoundVolume;
-    private double forecastAlertSoundPitch;
-    private String scAlertSoundType;
-    private double scAlertSoundVolume;
-    private double scAlertSoundPitch;
-    private String fjAlertSoundType;
-    private double fjAlertSoundVolume;
-    private double fjAlertSoundPitch;
-    private String cwaAlertSoundType;
-    private double cwaAlertSoundVolume;
-    private double cwaAlertSoundPitch;
-    private String cencAlertSoundType;
-    private double cencAlertSoundVolume;
-    private double cencAlertSoundPitch;
-    private String cqAlertSoundType;
-    private double cqAlertSoundVolume;
-    private double cqAlertSoundPitch;
-
-    BukkitMceewRuntime(EarthquakeInfoCache earthquakeInfoCache,
-                       BukkitNotificationDispatcher notificationDispatcher) {
-        this.earthquakeInfoCache = Objects.requireNonNull(
-                earthquakeInfoCache, "earthquakeInfoCache");
-        this.notificationDispatcher = Objects.requireNonNull(
-                notificationDispatcher, "notificationDispatcher");
+    BukkitMceewRuntime(EarthquakeInfoCache cache, BukkitNotificationDispatcher dispatcher) {
+        earthquakeInfoCache = Objects.requireNonNull(cache);
+        processor = new WolfxMessageProcessor(cache, null, EarthquakeTimeFormatter::isFresh);
+        notificationDispatcher = Objects.requireNonNull(dispatcher);
     }
 
     void applyConfiguration(FileConfiguration configuration) {
-        jpEewBoolean = configuration.getBoolean("enable_jp");
-        scEewBoolean = configuration.getBoolean("enable_sc");
-        fjEewBoolean = configuration.getBoolean("enable_fj");
-        cwaEewBoolean = configuration.getBoolean("enable_cwa");
-        cencEewBoolean = configuration.getBoolean("enable_cenceew");
-        cqEewBoolean = configuration.getBoolean("enable_cq");
-        broadcastBool = configuration.getBoolean("Action.broadcast");
-        titleBool = configuration.getBoolean("Action.title");
-        alertBool = configuration.getBoolean("Action.alert");
-        jmaEqlistBoolean = configuration.getBoolean("Action.jma");
-        cencEqlistBoolean = configuration.getBoolean("Action.cenc");
-        timeFormat = configuration.getString("time_format");
-        alertBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Alert.broadcast")));
-        alertTitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Alert.title")));
-        alertSubtitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Alert.subtitle")));
-        forecastBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Forecast.broadcast")));
-        forecastTitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Forecast.title")));
-        forecastSubtitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Forecast.subtitle")));
-        jmaEqlistBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Jma.broadcast")));
-        cencEqlistBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Cenc.broadcast")));
-        sichuanBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Sichuan.broadcast")));
-        sichuanTitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Sichuan.title")));
-        sichuanSubtitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Sichuan.subtitle")));
-        fjBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Fjea.broadcast")));
-        fjTitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Fjea.title")));
-        fjSubtitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Fjea.subtitle")));
-        cwaBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Cwa.broadcast")));
-        cwaTitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Cwa.title")));
-        cwaSubtitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Cwa.subtitle")));
-        cencBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.CencEEW.broadcast")));
-        cencTitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.CencEEW.title")));
-        cencSubtitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.CencEEW.subtitle")));
-        cqBroadcastMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Chongqing.broadcast")));
-        cqTitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Chongqing.title")));
-        cqSubtitleMessage = LegacyTextFormatter.legacyColors(Objects.requireNonNull(configuration.getString("Message.Chongqing.subtitle")));
-        alertAlertSoundType = configuration.getString("Sound.Alert.type");
-        alertAlertSoundVolume = configuration.getDouble("Sound.Alert.volume");
-        alertAlertSoundPitch = configuration.getDouble("Sound.Alert.pitch");
-        forecastAlertSoundType = configuration.getString("Sound.Forecast.type");
-        forecastAlertSoundVolume = configuration.getDouble("Sound.Forecast.volume");
-        forecastAlertSoundPitch = configuration.getDouble("Sound.Forecast.pitch");
-        scAlertSoundType = configuration.getString("Sound.Sichuan.type");
-        scAlertSoundVolume = configuration.getDouble("Sound.Sichuan.volume");
-        scAlertSoundPitch = configuration.getDouble("Sound.Sichuan.pitch");
-        fjAlertSoundType = configuration.getString("Sound.Fjea.type");
-        fjAlertSoundVolume = configuration.getDouble("Sound.Fjea.volume");
-        fjAlertSoundPitch = configuration.getDouble("Sound.Fjea.pitch");
-        cwaAlertSoundType = configuration.getString("Sound.Cwa.type");
-        cwaAlertSoundVolume = configuration.getDouble("Sound.Cwa.volume");
-        cwaAlertSoundPitch = configuration.getDouble("Sound.Cwa.pitch");
-        cencAlertSoundType = configuration.getString("Sound.CencEEW.type");
-        cencAlertSoundVolume = configuration.getDouble("Sound.CencEEW.volume");
-        cencAlertSoundPitch = configuration.getDouble("Sound.CencEEW.pitch");
-        cqAlertSoundType = configuration.getString("Sound.Chongqing.type");
-        cqAlertSoundVolume = configuration.getDouble("Sound.Chongqing.volume");
-        cqAlertSoundPitch = configuration.getDouble("Sound.Chongqing.pitch");
+        settings = new Settings(configuration);
+    }
+
+    private static final class Settings {
+        final WolfxMessageProcessor.ProcessingPolicy policy;
+        final String timeFormat;
+        final boolean broadcast;
+        final boolean title;
+        final boolean alert;
+        final boolean jmaList;
+        final boolean cencList;
+        final String jmaTemplate;
+        final String cencTemplate;
+        final EnumMap<NotificationSource, NotificationProfile> profiles = new EnumMap<>(NotificationSource.class);
+
+        Settings(FileConfiguration config) {
+            timeFormat = Objects.requireNonNull(config.getString("time_format"));
+            DateTimeFormatter.ofPattern(timeFormat);
+            policy = new WolfxMessageProcessor.ProcessingPolicy(
+                    config.getBoolean("enable_jp"), config.getBoolean("enable_sc"),
+                    config.getBoolean("enable_fj"), config.getBoolean("enable_cwa"),
+                    config.getBoolean("enable_cenceew"), config.getBoolean("enable_cq"), timeFormat);
+            broadcast = config.getBoolean("Action.broadcast");
+            title = config.getBoolean("Action.title");
+            alert = config.getBoolean("Action.alert");
+            jmaList = config.getBoolean("Action.jma");
+            cencList = config.getBoolean("Action.cenc");
+            jmaTemplate = template(config, "Message.Jma.broadcast");
+            cencTemplate = template(config, "Message.Cenc.broadcast");
+            profiles.put(NotificationSource.JMA_ALERT, profile(config, "Alert"));
+            profiles.put(NotificationSource.JMA_FORECAST, profile(config, "Forecast"));
+            profiles.put(NotificationSource.SICHUAN_EEW, profile(config, "Sichuan"));
+            profiles.put(NotificationSource.FUJIAN_EEW, profile(config, "Fjea"));
+            profiles.put(NotificationSource.CWA_EEW, profile(config, "Cwa"));
+            profiles.put(NotificationSource.CENC_EEW, profile(config, "CencEEW"));
+            profiles.put(NotificationSource.CHONGQING_EEW, profile(config, "Chongqing"));
+        }
+
+        private static String template(FileConfiguration config, String path) {
+            return LegacyTextFormatter.legacyColors(Objects.requireNonNull(config.getString(path), path));
+        }
+
+        private static NotificationProfile profile(FileConfiguration config, String name) {
+            String message = "Message." + name;
+            String sound = "Sound." + name;
+            return new NotificationProfile(template(config, message + ".broadcast"),
+                    template(config, message + ".title"), template(config, message + ".subtitle"),
+                    config.getString(sound + ".type"), config.getDouble(sound + ".volume"),
+                    config.getDouble(sound + ".pitch"));
+        }
     }
 
     void handleWebSocketMessage(String message) {
-        WolfxMessageRouter.RoutedMessage routed = MESSAGE_ROUTER.route(message);
-        switch (routed.getType()) {
-            case JMA_EEW:
-                if (jpEewBoolean) {
-                    jmaEewExecute((JmaEewEvent) MESSAGE_ROUTER.parseRealtime(routed));
-                }
-                break;
-            case JMA_EARTHQUAKE_LIST:
-                jmaEqlistExecute(routed.getPayload(), jmaEqlistBoolean);
-                break;
-            case SICHUAN_EEW:
-                if (scEewBoolean) {
-                    scEewExecute((RegionalEewEvent) MESSAGE_ROUTER.parseRealtime(routed));
-                }
-                break;
-            case FUJIAN_EEW:
-                if (fjEewBoolean) {
-                    fjEewExecute((FujianEewEvent) MESSAGE_ROUTER.parseRealtime(routed));
-                }
-                break;
-            case CWA_EEW:
-                if (cwaEewBoolean) {
-                    cwaEewExecute((RegionalEewEvent) MESSAGE_ROUTER.parseRealtime(routed));
-                }
-                break;
-            case CENC_EEW:
-                if (cencEewBoolean) {
-                    cencEewExecute((RegionalEewEvent) MESSAGE_ROUTER.parseRealtime(routed));
-                }
-                break;
-            case CHONGQING_EEW:
-                if (cqEewBoolean) {
-                    cqEewExecute((RegionalEewEvent) MESSAGE_ROUTER.parseRealtime(routed));
-                }
-                break;
-            case CENC_EARTHQUAKE_LIST:
-                cencEqlistExecute(routed.getPayload(), cencEqlistBoolean);
-                break;
-            case HEARTBEAT:
-            case UNKNOWN:
-                break;
+        Settings current = settings;
+        WolfxMessageProcessor.ProcessingResult result = processor.process(message, current.policy);
+        if (result.outcome() == WolfxMessageProcessor.Outcome.FRESH_REALTIME) {
+            RealtimeEewEvent event = result.realtimeEvent();
+            NotificationSource source = event.notificationSource();
+            Supplier<NotificationIntent> notice = () -> {
+                Settings delivery = settings;
+                return NotificationIntentFactory.fromRealtime(event, delivery.timeFormat, delivery.broadcast,
+                        delivery.title, delivery.alert, delivery.profiles.get(source));
+            };
+            if (event instanceof JmaEewEvent) {
+                notificationDispatcher.deliverJma(notice);
+            } else {
+                notificationDispatcher.deliverRegional(source, notice);
+            }
+        } else if (result.outcome() == WolfxMessageProcessor.Outcome.CACHE_CHANGED) {
+            WolfxMessageProcessor.EarthquakeListPresentation list = result.earthquakeList();
+            boolean jma = list.source() == NotificationSource.JMA_EARTHQUAKE_LIST;
+            NotificationIntentFactory.earthquakeList(list.source(), true, jma ? current.jmaList : current.cencList,
+                    () -> list.render(jma ? current.jmaTemplate : current.cencTemplate))
+                    .ifPresent(notificationDispatcher::deliverEarthquakeList);
         }
     }
 
@@ -208,7 +120,7 @@ final class BukkitMceewRuntime {
             String depth = "10km";
             String shindo = "7";
             String type = "最終報";
-            String originTime = getDate("yyyy/MM/dd HH:mm:ss", timeFormat, "Asia/Tokyo", originTimeStr);
+            String originTime = getDate("yyyy/MM/dd HH:mm:ss", settings.timeFormat, "Asia/Tokyo", originTimeStr);
             jmaEewAction(flags, reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo), type);
         } else if (flag == 2) {
             String originTimeStr = "2024-02-28 21:23:30";
@@ -220,8 +132,8 @@ final class BukkitMceewRuntime {
             String mag = "3.3";
             String depth = "10km";
             String intensity = "5";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", originTimeStr);
-            scEewAction(reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
+            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
+            testRegional(NotificationSource.SICHUAN_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
         } else if (flag == 3) {
             String originTimeStr = "2024-02-29 13:26:28";
             String reportTime = "2024-02-29 13:27:40";
@@ -231,7 +143,7 @@ final class BukkitMceewRuntime {
             String region = "台湾嘉义县";
             String mag = "4.4";
             String type = "最終報";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", originTimeStr);
+            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
             fjEewAction(reportTime, originTime, num, lat, lon, region, mag, type);
         } else if (flag == 4) {
             String originTimeStr = "2024-04-03 07:58:10";
@@ -243,8 +155,8 @@ final class BukkitMceewRuntime {
             String mag = "6.8";
             String depth = "20km";
             String shindo = "6弱";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", originTimeStr);
-            cwaEewAction(reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo));
+            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
+            testRegional(NotificationSource.CWA_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo));
         } else if (flag == 5) {
             String originTimeStr = "2025-09-12 05:50:58";
             String reportTime = "2025-09-12 05:50:58";
@@ -255,8 +167,8 @@ final class BukkitMceewRuntime {
             String mag = "4.4";
             String depth = "5km";
             String intensity = "6.1";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", originTimeStr);
-            cencEewAction(reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
+            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
+            testRegional(NotificationSource.CENC_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
         } else if (flag == 6) {
             String originTimeStr = "2026-08-07 13:08:30";
             String reportTime = "2026-08-07 13:08:30";
@@ -267,8 +179,8 @@ final class BukkitMceewRuntime {
             String mag = "4.8";
             String depth = "4km";
             String intensity = "6.6";
-            String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", originTimeStr);
-            cqEewAction(reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
+            String originTime = getDate("yyyy-MM-dd HH:mm:ss", settings.timeFormat, "Asia/Shanghai", originTimeStr);
+            testRegional(NotificationSource.CHONGQING_EEW, reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
         } else {
             String flags = "予報";
             String originTimeStr = "2024/02/29 18:35:38";
@@ -281,7 +193,7 @@ final class BukkitMceewRuntime {
             String depth = "10km";
             String shindo = "3";
             String type = "";
-            String originTime = getDate("yyyy/MM/dd HH:mm:ss", timeFormat, "Asia/Tokyo", originTimeStr);
+            String originTime = getDate("yyyy/MM/dd HH:mm:ss", settings.timeFormat, "Asia/Tokyo", originTimeStr);
             jmaEewAction(flags, reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo), type);
         }
         notificationDispatcher.deliverTestWarning(
@@ -289,9 +201,10 @@ final class BukkitMceewRuntime {
     }
 
     String earthquakeInfo(boolean cenc) {
-        return cenc
-                ? earthquakeInfoCache.formatCenc(cencEqlistBroadcastMessage)
-                : earthquakeInfoCache.formatJma(jmaEqlistBroadcastMessage);
+        Settings current = settings;
+        EarthquakeInfoCache.Snapshot value = cenc ? earthquakeInfoCache.getCenc() : earthquakeInfoCache.getJma();
+        return value == null ? EarthquakeInfoCache.NOT_AVAILABLE
+                : value.format(cenc ? current.cencTemplate : current.jmaTemplate, current.timeFormat);
     }
 
     EarthquakeInfoCache earthquakeInfoCache() {
@@ -315,212 +228,35 @@ final class BukkitMceewRuntime {
         return EarthquakeTimeFormatter.format(pattern, targetFormat, timezone, originTime);
     }
 
-    private boolean isFresh(String reportTimeStr, String pattern, ZoneId zone) {
-        return EarthquakeTimeFormatter.isFresh(reportTimeStr, pattern, zone);
-    }
-
-    private void jmaEewExecute(JmaEewEvent event) {
-        String type = LegacyTextFormatter.jmaReportType(
-                event.isTraining(), event.isAssumption(),
-                event.isFinalReport(), event.isCancelled());
-        String flag = event.getFlag();
-        String reportTime = event.getReportTime();
-        String num = event.getReportNumber();
-        String lat = event.getLatitude();
-        String lon = event.getLongitude();
-        String region = event.getRegion();
-        String mag = event.getMagnitude();
-        String depth = LegacyTextFormatter.depthKilometers(event.getDepth());
-        String shindo = event.getMaximumIntensity();
-        String originTime = getDate("yyyy/MM/dd HH:mm:ss", timeFormat, "Asia/Tokyo", event.getOriginTime());
-        if (isFresh(reportTime, "yyyy/MM/dd HH:mm:ss", ZoneId.of("Asia/Tokyo"))) {
-            jmaEewAction(flag, reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo), type);
-        }
-    }
-
-    private void jmaEqlistExecute(JsonObject data, boolean enabled) {
-        JsonObject latest = data.get("No1").getAsJsonObject();
-        String timeStr = latest.get("time_full").getAsString();
-        String region = latest.get("location").getAsString();
-        String mag = latest.get("magnitude").getAsString();
-        String depth = latest.get("depth").getAsString();
-        String latitude = latest.get("latitude").getAsString();
-        String longitude = latest.get("longitude").getAsString();
-        String shindo = latest.get("shindo").getAsString();
-        String info = latest.get("info").getAsString();
-        String originTime = getDate("yyyy/MM/dd HH:mm:ss", timeFormat, "Asia/Tokyo", timeStr);
-        EarthquakeInfoCache.JmaSnapshot snapshot = new EarthquakeInfoCache.JmaSnapshot(
-                data.get("md5").getAsString(), originTime, region, mag, depth,
-                latitude, longitude, getShindoColor(shindo), info);
-        EarthquakeInfoCache.UpdateResult update = earthquakeInfoCache.updateJma(snapshot);
-        NotificationIntentFactory.earthquakeList(
-                NotificationSource.JMA_EARTHQUAKE_LIST,
-                update == EarthquakeInfoCache.UpdateResult.CHANGED,
-                enabled,
-                () -> snapshot.format(jmaEqlistBroadcastMessage)
-        ).ifPresent(notificationDispatcher::deliverEarthquakeList);
-    }
-
-    private void cencEqlistExecute(JsonObject data, boolean enabled) {
-        JsonObject latest = data.get("No1").getAsJsonObject();
-        String timeStr = latest.get("time").getAsString();
-        String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", timeStr);
-        String intensity = latest.get("intensity").getAsString();
-        EarthquakeInfoCache.CencSnapshot snapshot = EarthquakeInfoCache.CencSnapshot.fromEqlist(
-                data, originTime, getIntensityColor(intensity));
-        EarthquakeInfoCache.UpdateResult update = earthquakeInfoCache.updateCenc(snapshot);
-        NotificationIntentFactory.earthquakeList(
-                NotificationSource.CENC_EARTHQUAKE_LIST,
-                update == EarthquakeInfoCache.UpdateResult.CHANGED,
-                enabled,
-                () -> snapshot.format(cencEqlistBroadcastMessage)
-        ).ifPresent(notificationDispatcher::deliverEarthquakeList);
-    }
-
-    private void scEewExecute(RegionalEewEvent event) {
-        String reportTime = event.getReportTime();
-        String num = event.getReportNumber();
-        String lat = event.getLatitude();
-        String lon = event.getLongitude();
-        String region = event.getRegion();
-        String mag = event.getMagnitude();
-        String intensity = event.getMaximumIntensity();
-        String depth = LegacyTextFormatter.depthKilometers(event.getDepth());
-        String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", event.getOriginTime());
-        if (isFresh(reportTime, "yyyy-MM-dd HH:mm:ss", ZoneId.of("Asia/Shanghai"))) {
-            scEewAction(reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
-        }
-    }
-
-    private void fjEewExecute(FujianEewEvent event) {
-        String type = LegacyTextFormatter.finalReportType(event.isFinalReport());
-        String reportTime = event.getReportTime();
-        String num = event.getReportNumber();
-        String lat = event.getLatitude();
-        String lon = event.getLongitude();
-        String region = event.getRegion();
-        String mag = event.getMagnitude();
-        String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", event.getOriginTime());
-        if (isFresh(reportTime, "yyyy-MM-dd HH:mm:ss", ZoneId.of("Asia/Shanghai"))) {
-            fjEewAction(reportTime, originTime, num, lat, lon, region, mag, type);
-        }
-    }
-
-    private void cwaEewExecute(RegionalEewEvent event) {
-        String reportTime = event.getReportTime();
-        String num = event.getReportNumber();
-        String lat = event.getLatitude();
-        String lon = event.getLongitude();
-        String region = event.getRegion();
-        String mag = event.getMagnitude();
-        String depth = LegacyTextFormatter.depthKilometers(event.getDepth());
-        String shindo = event.getMaximumIntensity();
-        String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", event.getOriginTime());
-        if (isFresh(reportTime, "yyyy-MM-dd HH:mm:ss", ZoneId.of("Asia/Shanghai"))) {
-            cwaEewAction(reportTime, originTime, num, lat, lon, region, mag, depth, getShindoColor(shindo));
-        }
-    }
-
-    private void cencEewExecute(RegionalEewEvent event) {
-        String reportTime = event.getReportTime();
-        String num = event.getReportNumber();
-        String lat = event.getLatitude();
-        String lon = event.getLongitude();
-        String region = event.getRegion();
-        String mag = event.getMagnitude();
-        String intensity = event.getMaximumIntensity();
-        String depth = LegacyTextFormatter.depthKilometers(event.getDepth());
-        String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", event.getOriginTime());
-        if (isFresh(reportTime, "yyyy-MM-dd HH:mm:ss", ZoneId.of("Asia/Shanghai"))) {
-            cencEewAction(reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
-        }
-    }
-
-    private void cqEewExecute(RegionalEewEvent event) {
-        String reportTime = event.getReportTime();
-        String num = event.getReportNumber();
-        String lat = event.getLatitude();
-        String lon = event.getLongitude();
-        String region = event.getRegion();
-        String mag = event.getMagnitude();
-        String intensity = event.getMaximumIntensity();
-        String depth = LegacyTextFormatter.depthKilometers(event.getDepth());
-        String originTime = getDate("yyyy-MM-dd HH:mm:ss", timeFormat, "Asia/Shanghai", event.getOriginTime());
-        if (isFresh(reportTime, "yyyy-MM-dd HH:mm:ss", ZoneId.of("Asia/Shanghai"))) {
-            cqEewAction(reportTime, originTime, num, lat, lon, region, mag, depth, getIntensityColor(intensity));
-        }
-    }
-
     private void jmaEewAction(String flag, String reportTime, String originTime, String num, String lat, String lon, String region, String mag, String depth, String shindo, String type) {
-        notificationDispatcher.deliverJma(() -> NotificationIntentFactory.jma(
+        notificationDispatcher.deliverJma(() -> {
+            Settings current = settings;
+            return NotificationIntentFactory.jma(
                 flag, reportTime, originTime, num, lat, lon, region, mag, depth, shindo, type,
-                broadcastBool, titleBool, alertBool,
-                notificationProfile(
-                        alertBroadcastMessage, alertTitleMessage, alertSubtitleMessage,
-                        alertAlertSoundType, alertAlertSoundVolume, alertAlertSoundPitch),
-                notificationProfile(
-                        forecastBroadcastMessage, forecastTitleMessage, forecastSubtitleMessage,
-                        forecastAlertSoundType, forecastAlertSoundVolume, forecastAlertSoundPitch)));
-    }
-
-    private void scEewAction(String reportTime, String originTime, String num, String lat, String lon, String region, String mag, String depth, String intensity) {
-        notificationDispatcher.deliverRegional(NotificationSource.SICHUAN_EEW, () -> NotificationIntentFactory.regional(
-                NotificationSource.SICHUAN_EEW,
-                reportTime, originTime, num, lat, lon, region, mag, depth, intensity,
-                broadcastBool, titleBool, alertBool,
-                notificationProfile(
-                        sichuanBroadcastMessage, sichuanTitleMessage, sichuanSubtitleMessage,
-                        scAlertSoundType, scAlertSoundVolume, scAlertSoundPitch)));
+                current.broadcast, current.title, current.alert,
+                current.profiles.get(NotificationSource.JMA_ALERT),
+                current.profiles.get(NotificationSource.JMA_FORECAST));
+        });
     }
 
     private void fjEewAction(String reportTime, String originTime, String num, String lat, String lon, String region, String mag, String type) {
-        notificationDispatcher.deliverRegional(NotificationSource.FUJIAN_EEW, () -> NotificationIntentFactory.fujian(
+        notificationDispatcher.deliverRegional(NotificationSource.FUJIAN_EEW, () -> {
+            Settings current = settings;
+            return NotificationIntentFactory.fujian(
                 reportTime, originTime, num, lat, lon, region, mag, type,
-                broadcastBool, titleBool, alertBool,
-                notificationProfile(
-                        fjBroadcastMessage, fjTitleMessage, fjSubtitleMessage,
-                        fjAlertSoundType, fjAlertSoundVolume, fjAlertSoundPitch)));
+                current.broadcast, current.title, current.alert,
+                current.profiles.get(NotificationSource.FUJIAN_EEW));
+        });
     }
 
-    private void cwaEewAction(String reportTime, String originTime, String num, String lat, String lon, String region, String mag, String depth, String shindo) {
-        notificationDispatcher.deliverRegional(NotificationSource.CWA_EEW, () -> NotificationIntentFactory.regional(
-                NotificationSource.CWA_EEW,
-                reportTime, originTime, num, lat, lon, region, mag, depth, shindo,
-                broadcastBool, titleBool, alertBool,
-                notificationProfile(
-                        cwaBroadcastMessage, cwaTitleMessage, cwaSubtitleMessage,
-                        cwaAlertSoundType, cwaAlertSoundVolume, cwaAlertSoundPitch)));
-    }
-
-    private void cencEewAction(String reportTime, String originTime, String num, String lat, String lon, String region, String mag, String depth, String intensity) {
-        notificationDispatcher.deliverRegional(NotificationSource.CENC_EEW, () -> NotificationIntentFactory.regional(
-                NotificationSource.CENC_EEW,
-                reportTime, originTime, num, lat, lon, region, mag, depth, intensity,
-                broadcastBool, titleBool, alertBool,
-                notificationProfile(
-                        cencBroadcastMessage, cencTitleMessage, cencSubtitleMessage,
-                        cencAlertSoundType, cencAlertSoundVolume, cencAlertSoundPitch)));
-    }
-
-    private void cqEewAction(String reportTime, String originTime, String num, String lat, String lon, String region, String mag, String depth, String intensity) {
-        notificationDispatcher.deliverRegional(NotificationSource.CHONGQING_EEW, () -> NotificationIntentFactory.regional(
-                NotificationSource.CHONGQING_EEW,
-                reportTime, originTime, num, lat, lon, region, mag, depth, intensity,
-                broadcastBool, titleBool, alertBool,
-                notificationProfile(
-                        cqBroadcastMessage, cqTitleMessage, cqSubtitleMessage,
-                        cqAlertSoundType, cqAlertSoundVolume, cqAlertSoundPitch)));
-    }
-
-    private NotificationProfile notificationProfile(
-            String broadcast,
-            String title,
-            String subtitle,
-            String soundKey,
-            double soundVolume,
-            double soundPitch
-    ) {
-        return new NotificationProfile(
-                broadcast, title, subtitle, soundKey, soundVolume, soundPitch);
+    private void testRegional(NotificationSource source, String reportTime, String originTime,
+                              String num, String lat, String lon, String region, String mag,
+                              String depth, String intensity) {
+        notificationDispatcher.deliverRegional(source, () -> {
+            Settings current = settings;
+            return NotificationIntentFactory.regional(
+                    source, reportTime, originTime, num, lat, lon, region, mag, depth, intensity,
+                    current.broadcast, current.title, current.alert, current.profiles.get(source));
+        });
     }
 }

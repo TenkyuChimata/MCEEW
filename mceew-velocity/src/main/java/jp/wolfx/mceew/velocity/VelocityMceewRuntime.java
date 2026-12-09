@@ -202,10 +202,10 @@ final class VelocityMceewRuntime implements AutoCloseable {
         String template = generation.notificationConfig.source(source).earthquakeListTemplate();
         return jma
                 ? messageProcessor.latestJmaEarthquakeList()
-                        .map(presentation -> presentation.render(template))
+                        .map(presentation -> presentation.render(template, generation.notificationConfig.timeFormat()))
                         .orElse(INFORMATION_NOT_AVAILABLE)
                 : messageProcessor.latestCencEarthquakeList()
-                        .map(presentation -> presentation.render(template))
+                        .map(presentation -> presentation.render(template, generation.notificationConfig.timeFormat()))
                         .orElse(INFORMATION_NOT_AVAILABLE);
     }
 

@@ -1,15 +1,21 @@
 package jp.wolfx.mceew.format;
 
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 
 /**
  * Preserves the time conversion and freshness rules used by MCEEW events.
  */
 public final class EarthquakeTimeFormatter {
+    public static final String JMA_TIME = "yyyy/MM/dd HH:mm:ss";
+    public static final String CHINA_TIME = "yyyy-MM-dd HH:mm:ss";
+    private static final Duration FRESHNESS = Duration.ofMinutes(10);
+
     private EarthquakeTimeFormatter() {
     }
 
@@ -19,10 +25,13 @@ public final class EarthquakeTimeFormatter {
             String timezone,
             String input
     ) {
-        DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern(inputPattern);
-        ZonedDateTime parsed = ZonedDateTime.parse(
-                input, inputFormatter.withZone(ZoneId.of(timezone)));
-        return parsed.format(DateTimeFormatter.ofPattern(outputPattern));
+        return parse(input, inputPattern).atZone(ZoneId.of(timezone))
+                .format(DateTimeFormatter.ofPattern(outputPattern));
+    }
+
+    public static LocalDateTime parse(String input, String pattern) {
+        return LocalDateTime.parse(input, DateTimeFormatter.ofPattern(pattern.replace("yyyy", "uuuu"))
+                .withResolverStyle(ResolverStyle.STRICT));
     }
 
     public static boolean isFresh(String reportTime, String pattern, ZoneId zone) {
@@ -36,13 +45,10 @@ public final class EarthquakeTimeFormatter {
             ZonedDateTime now
     ) {
         try {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
-            LocalDateTime parsed = LocalDateTime.parse(reportTime, formatter);
-            ZonedDateTime report = parsed.atZone(zone);
-            long difference = Math.abs(Duration.between(report, now).toMinutes());
-            return difference <= 10;
-        } catch (Exception error) {
-            return true;
+            ZonedDateTime report = parse(reportTime, pattern).atZone(zone);
+            return Duration.between(report, now).abs().compareTo(FRESHNESS) <= 0;
+        } catch (DateTimeException error) {
+            return false;
         }
     }
 }

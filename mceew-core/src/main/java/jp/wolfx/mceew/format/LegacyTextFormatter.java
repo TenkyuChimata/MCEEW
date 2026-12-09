@@ -22,7 +22,7 @@ public final class LegacyTextFormatter {
     }
 
     public static String depthKilometers(String depth) {
-        return depth + "km";
+        return depth == null || depth.isEmpty() ? "不明" : depth + "km";
     }
 
     public static String shindo(String shindo) {
@@ -50,6 +50,9 @@ public final class LegacyTextFormatter {
     }
 
     public static String intensity(String intensity) {
+        if (intensity.isEmpty()) {
+            return INTENSITY_COLORS[0] + "不明";
+        }
         float value = Float.parseFloat(intensity);
         int index = Math.round(value);
         if (index < 0) {
@@ -81,7 +84,7 @@ public final class LegacyTextFormatter {
             }
         }
         if (cancelled) {
-            type = "取消";
+            type = training ? "訓練 (取消)" : "取消";
         }
         return type;
     }

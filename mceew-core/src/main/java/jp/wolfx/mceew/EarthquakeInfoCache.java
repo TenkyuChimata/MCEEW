@@ -1,186 +1,207 @@
 package jp.wolfx.mceew;
 
 import com.google.gson.JsonObject;
-
-import java.util.Objects;
+import java.time.ZonedDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
+import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
+import jp.wolfx.mceew.format.LegacyTextFormatter;
+import jp.wolfx.mceew.format.PlaceholderRenderer;
+import jp.wolfx.mceew.message.WolfxFields;
 
-/**
- * Atomically published immutable snapshots shared by WebSocket and command threads.
- */
+/** Immutable No1 reports, atomically published to command and notification threads. */
 final class EarthquakeInfoCache {
     static final String NOT_AVAILABLE = "[MCEEW] Earthquake information is not available yet.";
     private static final Pattern MD5_PATTERN = Pattern.compile("[0-9a-fA-F]{32}");
 
-    private volatile JmaSnapshot jma;
-    private volatile CencSnapshot cenc;
+    private final Slot<JmaSnapshot> jma = new Slot<>();
+    private final Slot<CencSnapshot> cenc = new Slot<>();
 
     enum UpdateResult {
-        FIRST_VALUE,
-        UNCHANGED,
-        CHANGED;
+        FIRST_VALUE, UNCHANGED, CHANGED;
 
         boolean shouldNotify(boolean enabled) {
             return this == CHANGED && enabled;
         }
     }
 
-    JmaSnapshot getJma() {
-        return jma;
+    private static final class Slot<T extends Snapshot> {
+        private final Map<String, T> recentHeads = new LinkedHashMap<>();
+        private volatile T current;
+
+        synchronized UpdateResult update(T next) {
+            if (!MD5_PATTERN.matcher(next.md5).matches()) {
+                throw new IllegalArgumentException("Invalid earthquake list md5");
+            }
+            T old = current;
+            // CENC lists are ordered by publication. Legacy rows carry only the origin time.
+            if (old != null && !next.reportTime.isEmpty() && !old.reportTime.isEmpty()
+                    && next.reportTime.compareTo(old.reportTime) < 0) {
+                return UpdateResult.UNCHANGED;
+            }
+
+            T seen = recentHeads.remove(next.identity());
+            recentHeads.put(next.identity(), next);
+            if (recentHeads.size() > 50) {
+                recentHeads.remove(recentHeads.keySet().iterator().next());
+            }
+            current = next;
+            if (old == null) return UpdateResult.FIRST_VALUE;
+            if (old.md5.equalsIgnoreCase(next.md5)) return UpdateResult.UNCHANGED;
+            if (next instanceof JmaSnapshot && !old.identity().equals(next.identity())) {
+                // An older JMA event can regain No1 when a newer event is withdrawn.
+                int order = next.rawTime.compareTo(old.rawTime);
+                if (order < 0 || (order == 0 && !old.eventId.isEmpty() && !next.eventId.isEmpty()
+                        && next.eventId.compareTo(old.eventId) < 0)) {
+                    return UpdateResult.UNCHANGED;
+                }
+            }
+            return seen != null && seen.reportValues().equals(next.reportValues())
+                    ? UpdateResult.UNCHANGED : UpdateResult.CHANGED;
+        }
     }
 
-    synchronized UpdateResult updateJma(JmaSnapshot snapshot) {
-        requireUsableMd5(snapshot.md5);
-        UpdateResult result = classify(jma, snapshot.md5);
-        jma = snapshot;
-        return result;
+    JmaSnapshot getJma() {
+        return jma.current;
     }
 
     CencSnapshot getCenc() {
-        return cenc;
+        return cenc.current;
     }
 
-    synchronized UpdateResult updateCenc(CencSnapshot snapshot) {
-        requireUsableMd5(snapshot.md5);
-        UpdateResult result = classify(cenc, snapshot.md5);
-        cenc = snapshot;
-        return result;
+    UpdateResult updateJma(JmaSnapshot snapshot) {
+        return jma.update(snapshot);
+    }
+
+    UpdateResult updateCenc(CencSnapshot snapshot) {
+        return cenc.update(snapshot);
     }
 
     String formatJma(String template) {
-        JmaSnapshot snapshot = jma;
-        if (snapshot == null) {
-            return NOT_AVAILABLE;
-        }
-        return snapshot.format(template);
+        JmaSnapshot snapshot = getJma();
+        return snapshot == null ? NOT_AVAILABLE : snapshot.format(template);
     }
 
     String formatCenc(String template) {
-        CencSnapshot snapshot = cenc;
-        if (snapshot == null) {
-            return NOT_AVAILABLE;
-        }
-        return snapshot.format(template);
+        CencSnapshot snapshot = getCenc();
+        return snapshot == null ? NOT_AVAILABLE : snapshot.format(template);
     }
 
-    private UpdateResult classify(Snapshot previous, String incomingMd5) {
-        if (previous == null) {
-            return UpdateResult.FIRST_VALUE;
-        }
-        return Objects.equals(previous.md5(), incomingMd5)
-                ? UpdateResult.UNCHANGED
-                : UpdateResult.CHANGED;
-    }
-
-    private void requireUsableMd5(String md5) {
-        if (md5 == null || !MD5_PATTERN.matcher(md5).matches()) {
-            throw new IllegalArgumentException(
-                    "Earthquake information md5 must contain 32 hexadecimal characters");
-        }
-    }
-
-    private interface Snapshot {
-        String md5();
-    }
-
-    static final class JmaSnapshot implements Snapshot {
+    abstract static class Snapshot {
         final String md5;
-        final String originTime;
+        final String eventId;
+        final String rawTime;
+        final String reportTime;
+        final String defaultFormat;
+        final ZonedDateTime origin;
         final String region;
         final String magnitude;
-        final String depth;
         final String latitude;
         final String longitude;
+        final String depth;
         final String displayIntensity;
+
+        Snapshot(JsonObject data, JsonObject row, String outputFormat, boolean jma) {
+            md5 = WolfxFields.text(data, "md5");
+            eventId = WolfxFields.text(row, "EventID");
+            String full = WolfxFields.text(row, "time_full");
+            rawTime = jma && !full.isEmpty() ? full : WolfxFields.text(row, "time");
+            if (rawTime.isEmpty() && eventId.isEmpty()) {
+                throw new IllegalArgumentException("Earthquake list head has no event or time");
+            }
+            reportTime = jma ? "" : WolfxFields.text(row, "ReportTime");
+            if (!reportTime.isEmpty()) {
+                EarthquakeTimeFormatter.parse(reportTime, EarthquakeTimeFormatter.CHINA_TIME);
+            }
+            defaultFormat = outputFormat;
+            if (rawTime.isEmpty()) {
+                origin = null;
+            } else if (jma && rawTime.length() == 16) {
+                EarthquakeTimeFormatter.parse(rawTime, "yyyy/MM/dd HH:mm");
+                origin = null;
+            } else {
+                origin = EarthquakeTimeFormatter.parse(rawTime,
+                        jma ? EarthquakeTimeFormatter.JMA_TIME : EarthquakeTimeFormatter.CHINA_TIME)
+                        .atZone(ZoneId.of(jma ? "Asia/Tokyo" : "Asia/Shanghai"));
+            }
+            region = WolfxFields.text(row, "location");
+            magnitude = WolfxFields.text(row, "magnitude");
+            latitude = WolfxFields.text(row, "latitude");
+            longitude = WolfxFields.text(row, "longitude");
+            String rawDepth = WolfxFields.text(row, "depth");
+            depth = jma ? rawDepth : LegacyTextFormatter.depthKilometers(rawDepth);
+            displayIntensity = jma ? LegacyTextFormatter.shindo(WolfxFields.text(row, "shindo"))
+                    : LegacyTextFormatter.intensity(WolfxFields.text(row, "intensity"));
+        }
+
+        String displayTime(String outputFormat) {
+            if (origin != null) return origin.format(DateTimeFormatter.ofPattern(outputFormat));
+            return rawTime.isEmpty() ? "不明" : rawTime;
+        }
+
+        String format(String template) {
+            return format(template, defaultFormat);
+        }
+
+        String identity() {
+            return eventId.isEmpty() ? rawTime : eventId;
+        }
+
+        abstract List<String> reportValues();
+        abstract String format(String template, String outputFormat);
+    }
+
+    static final class JmaSnapshot extends Snapshot {
         final String info;
+        final String maxLpgm;
 
-        JmaSnapshot(String md5, String originTime, String region, String magnitude, String depth,
-                    String latitude, String longitude, String displayIntensity, String info) {
-            this.md5 = md5;
-            this.originTime = originTime;
-            this.region = region;
-            this.magnitude = magnitude;
-            this.depth = depth;
-            this.latitude = latitude;
-            this.longitude = longitude;
-            this.displayIntensity = displayIntensity;
-            this.info = info;
+        JmaSnapshot(JsonObject data, JsonObject row, String outputFormat) {
+            super(data, row, outputFormat, true);
+            info = WolfxFields.text(row, "info");
+            String level = WolfxFields.text(row, "max_lpgm");
+            maxLpgm = level.matches("[0-4]") ? level : "";
         }
 
         @Override
-        public String md5() {
-            return md5;
+        List<String> reportValues() {
+            return List.of(identity(), rawTime, region, magnitude, depth, latitude, longitude,
+                    displayIntensity, info, maxLpgm);
         }
 
-        String format(String template) {
-            return template.replaceAll("%origin_time%", originTime)
-                    .replaceAll("%region%", region)
-                    .replaceAll("%mag%", magnitude)
-                    .replaceAll("%depth%", depth)
-                    .replaceAll("%lat%", latitude)
-                    .replaceAll("%lon%", longitude)
-                    .replaceAll("%shindo%", displayIntensity)
-                    .replaceAll("%info%", info);
+        @Override
+        String format(String template, String outputFormat) {
+            return PlaceholderRenderer.render(template,
+                    "%event_id%", eventId, "%origin_time%", displayTime(outputFormat), "%region%", region,
+                    "%mag%", magnitude, "%depth%", depth, "%lat%", latitude, "%lon%", longitude,
+                    "%shindo%", displayIntensity, "%info%", info, "%max_lpgm%", maxLpgm);
         }
     }
 
-    static final class CencSnapshot implements Snapshot {
-        final String md5;
+    static final class CencSnapshot extends Snapshot {
         final String type;
-        final String originTime;
-        final String region;
-        final String magnitude;
-        final String depth;
-        final String latitude;
-        final String longitude;
-        final String displayIntensity;
 
-        CencSnapshot(String md5, String type, String originTime, String region, String magnitude,
-                     String depth, String latitude, String longitude, String displayIntensity) {
-            this.md5 = md5;
-            this.type = type;
-            this.originTime = originTime;
-            this.region = region;
-            this.magnitude = magnitude;
-            this.depth = depth;
-            this.latitude = latitude;
-            this.longitude = longitude;
-            this.displayIntensity = displayIntensity;
+        CencSnapshot(JsonObject data, JsonObject row, String outputFormat) {
+            super(data, row, outputFormat, false);
+            String kind = WolfxFields.text(row, "type");
+            type = "reviewed".equals(kind) ? "正式测定" : "automatic".equals(kind) ? "自动测定" : kind;
         }
 
         @Override
-        public String md5() {
-            return md5;
+        List<String> reportValues() {
+            return List.of(identity(), rawTime, region, magnitude, depth, latitude, longitude,
+                    displayIntensity, type);
         }
 
-        String format(String template) {
-            return template.replaceAll("%flag%", type)
-                    .replaceAll("%origin_time%", originTime)
-                    .replaceAll("%region%", region)
-                    .replaceAll("%mag%", magnitude)
-                    .replaceAll("%depth%", depth)
-                    .replaceAll("%lat%", latitude)
-                    .replaceAll("%lon%", longitude)
-                    .replaceAll("%shindo%", displayIntensity);
-        }
-
-        static CencSnapshot fromEqlist(
-                JsonObject data, String originTime, String displayIntensity) {
-            JsonObject latest = data.get("No1").getAsJsonObject();
-            String type = "reviewed".equals(latest.get("type").getAsString())
-                    ? "正式测定"
-                    : "自动测定";
-            return new CencSnapshot(
-                    data.get("md5").getAsString(),
-                    type,
-                    originTime,
-                    latest.get("location").getAsString(),
-                    latest.get("magnitude").getAsString(),
-                    latest.get("depth").getAsString() + "km",
-                    latest.get("latitude").getAsString(),
-                    latest.get("longitude").getAsString(),
-                    displayIntensity
-            );
+        @Override
+        String format(String template, String outputFormat) {
+            return PlaceholderRenderer.render(template,
+                    "%event_id%", eventId, "%flag%", type, "%report_time%", reportTime,
+                    "%origin_time%", displayTime(outputFormat), "%region%", region, "%mag%", magnitude,
+                    "%depth%", depth, "%lat%", latitude, "%lon%", longitude, "%shindo%", displayIntensity);
         }
     }
 }

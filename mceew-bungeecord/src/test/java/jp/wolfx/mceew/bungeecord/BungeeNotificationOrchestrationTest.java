@@ -8,6 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -314,10 +318,13 @@ class BungeeNotificationOrchestrationTest {
 
     private static String freshFixture(String name) {
         JsonObject payload = JsonParser.parseString(fixture(name)).getAsJsonObject();
+        payload.addProperty("EventID", UUID.randomUUID().toString());
         if ("jma_eew".equals(name)) {
-            payload.addProperty("AnnouncedTime", "not-a-timestamp");
+            payload.addProperty("AnnouncedTime", ZonedDateTime.now(ZoneId.of("Asia/Tokyo"))
+                    .format(DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss")));
         } else {
-            payload.addProperty("ReportTime", "not-a-timestamp");
+            payload.addProperty("ReportTime", ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         }
         return payload.toString();
     }

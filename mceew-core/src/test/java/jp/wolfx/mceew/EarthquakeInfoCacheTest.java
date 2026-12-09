@@ -243,12 +243,12 @@ class EarthquakeInfoCacheTest {
                 .getAsJsonObject();
 
         EarthquakeInfoCache.UpdateResult result = cache.updateCenc(
-                EarthquakeInfoCache.CencSnapshot.fromEqlist(
-                        response, "formatted time", "§26"));
+                new EarthquakeInfoCache.CencSnapshot(
+                        response, response.getAsJsonObject("No1"), "HH:mm:ss"));
 
         assertEquals(EarthquakeInfoCache.UpdateResult.FIRST_VALUE, result);
         assertFalse(result.shouldNotify(true));
-        assertEquals("正式测定|formatted time|test region|5.2|10km|30.1|120.2|§26",
+        assertEquals("正式测定|12:34:56|test region|5.2|10km|30.1|120.2|§26",
                 cache.formatCenc(
                         "%flag%|%origin_time%|%region%|%mag%|%depth%|%lat%|%lon%|%shindo%"));
         assertEquals("cccccccccccccccccccccccccccccccc", cache.getCenc().md5);
@@ -273,15 +273,11 @@ class EarthquakeInfoCacheTest {
             for (int index = 0; index < 100_000 && failure.get() == null; index++) {
                 EarthquakeInfoCache.JmaSnapshot jma = cache.getJma();
                 if (jma != null) {
-                    assertSnapshot(jma.md5, jma.originTime, jma.region, jma.magnitude,
-                            jma.depth, jma.latitude, jma.longitude, jma.displayIntensity, jma.info,
-                            failure);
+                    assertSnapshot(jma, failure);
                 }
                 EarthquakeInfoCache.CencSnapshot cenc = cache.getCenc();
                 if (cenc != null) {
-                    assertSnapshot(cenc.md5, cenc.type, cenc.originTime, cenc.region,
-                            cenc.magnitude, cenc.depth, cenc.latitude, cenc.longitude,
-                            cenc.displayIntensity, failure);
+                    assertSnapshot(cenc, failure);
                 }
             }
         });
@@ -296,13 +292,25 @@ class EarthquakeInfoCacheTest {
     }
 
     private static EarthquakeInfoCache.JmaSnapshot jma(String md5, String value) {
-        return new EarthquakeInfoCache.JmaSnapshot(
-                md5, value, value, value, value, value, value, value, value);
+        JsonObject data = list(md5, value);
+        return new EarthquakeInfoCache.JmaSnapshot(data, data.getAsJsonObject("No1"), "HH:mm:ss");
     }
 
     private static EarthquakeInfoCache.CencSnapshot cenc(String md5, String value) {
-        return new EarthquakeInfoCache.CencSnapshot(
-                md5, value, value, value, value, value, value, value, value);
+        JsonObject data = list(md5, value);
+        return new EarthquakeInfoCache.CencSnapshot(data, data.getAsJsonObject("No1"), "HH:mm:ss");
+    }
+
+    private static JsonObject list(String md5, String value) {
+        JsonObject data = new JsonObject();
+        data.addProperty("md5", md5);
+        JsonObject row = new JsonObject();
+        for (String key : new String[]{"location", "magnitude", "depth", "latitude", "longitude", "info"}) {
+            row.addProperty(key, value);
+        }
+        row.addProperty("EventID", md5 == null || md5.isBlank() ? "event" : md5);
+        data.add("No1", row);
+        return data;
     }
 
     private static void notifyIfChanged(EarthquakeInfoCache.UpdateResult result, boolean enabled,
@@ -312,18 +320,13 @@ class EarthquakeInfoCacheTest {
         }
     }
 
-    private static void assertSnapshot(String expected, String first, String second, String third,
-                                       String fourth, String fifth, String sixth, String seventh,
-                                       String eighth, AtomicReference<Throwable> failure) {
+    private static void assertSnapshot(EarthquakeInfoCache.Snapshot value, AtomicReference<Throwable> failure) {
         try {
-            assertEquals(expected, first);
-            assertEquals(expected, second);
-            assertEquals(expected, third);
-            assertEquals(expected, fourth);
-            assertEquals(expected, fifth);
-            assertEquals(expected, sixth);
-            assertEquals(expected, seventh);
-            assertEquals(expected, eighth);
+            assertEquals(value.md5, value.eventId);
+            assertEquals(value.md5, value.region);
+            assertEquals(value.md5, value.magnitude);
+            assertEquals(value.md5, value.latitude);
+            assertEquals(value.md5, value.longitude);
         } catch (Throwable error) {
             failure.compareAndSet(null, error);
         }

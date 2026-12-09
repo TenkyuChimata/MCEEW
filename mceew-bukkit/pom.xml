@@ -154,8 +154,15 @@
                 <dependency>
                     <groupId>dev.folia</groupId>
                     <artifactId>folia-api</artifactId>
-                    <version>[26.1.2.build,)</version>
+                    <version>26.3.build.30-stable</version>
                     <scope>test</scope>
+                    <!-- Only the scheduler interfaces are loaded on the baseline Spigot classpath. -->
+                    <exclusions>
+                        <exclusion>
+                            <groupId>*</groupId>
+                            <artifactId>*</artifactId>
+                        </exclusion>
+                    </exclusions>
                 </dependency>
             </dependencies>
         </profile>

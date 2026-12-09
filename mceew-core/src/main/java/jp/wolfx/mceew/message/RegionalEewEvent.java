@@ -1,88 +1,55 @@
 package jp.wolfx.mceew.message;
 
-/**
- * Immutable values shared by the Sichuan, CWA, CENC, and Chongqing feeds.
- */
-public final class RegionalEewEvent implements RealtimeEewEvent {
+import com.google.gson.JsonObject;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import jp.wolfx.mceew.notification.NotificationSource;
+
+/** Sichuan, CENC and Chongqing publish numeric intensity. CWA uses its own intensity scale. */
+public final class RegionalEewEvent extends RealtimeEewEvent {
     public enum Source {
-        SICHUAN,
-        CWA,
-        CENC,
-        CHONGQING
+        SICHUAN(NotificationSource.SICHUAN_EEW),
+        CWA(NotificationSource.CWA_EEW),
+        CENC(NotificationSource.CENC_EEW),
+        CHONGQING(NotificationSource.CHONGQING_EEW);
+
+        private final NotificationSource notificationSource;
+
+        Source(NotificationSource notificationSource) {
+            this.notificationSource = notificationSource;
+        }
     }
 
     private final Source source;
-    private final String reportTime;
-    private final String originTime;
-    private final String reportNumber;
-    private final String latitude;
-    private final String longitude;
-    private final String region;
-    private final String magnitude;
     private final String depth;
     private final String maximumIntensity;
 
-    RegionalEewEvent(
-            Source source,
-            String reportTime,
-            String originTime,
-            String reportNumber,
-            String latitude,
-            String longitude,
-            String region,
-            String magnitude,
-            String depth,
-            String maximumIntensity
-    ) {
+    RegionalEewEvent(JsonObject data, Source source) {
+        super(data, false);
         this.source = source;
-        this.reportTime = reportTime;
-        this.originTime = originTime;
-        this.reportNumber = reportNumber;
-        this.latitude = latitude;
-        this.longitude = longitude;
-        this.region = region;
-        this.magnitude = magnitude;
-        this.depth = depth;
-        this.maximumIntensity = maximumIntensity;
+        depth = WolfxFields.decimal(data, "Depth");
+        String intensity = WolfxFields.text(data, "MaxIntensity");
+        maximumIntensity = source == Source.CWA || intensity.isEmpty() ? intensity : roundIntensity(intensity);
+    }
+
+    private static String roundIntensity(String text) {
+        BigDecimal value = new BigDecimal(text);
+        if (value.signum() < 0 || value.compareTo(BigDecimal.valueOf(12)) > 0) {
+            throw new IllegalArgumentException("Maximum intensity outside the Chinese intensity scale");
+        }
+        if (value.compareTo(BigDecimal.valueOf(0.5)) < 0) {
+            return "0";
+        }
+        return value.setScale(0, RoundingMode.HALF_UP).toString();
+    }
+
+    @Override
+    public NotificationSource notificationSource() {
+        return source.notificationSource;
     }
 
     public Source getSource() {
         return source;
-    }
-
-    @Override
-    public String getReportTime() {
-        return reportTime;
-    }
-
-    @Override
-    public String getOriginTime() {
-        return originTime;
-    }
-
-    @Override
-    public String getReportNumber() {
-        return reportNumber;
-    }
-
-    @Override
-    public String getLatitude() {
-        return latitude;
-    }
-
-    @Override
-    public String getLongitude() {
-        return longitude;
-    }
-
-    @Override
-    public String getRegion() {
-        return region;
-    }
-
-    @Override
-    public String getMagnitude() {
-        return magnitude;
     }
 
     public String getDepth() {
