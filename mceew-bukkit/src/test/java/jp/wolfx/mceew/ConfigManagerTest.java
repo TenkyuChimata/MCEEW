@@ -36,19 +36,30 @@ class ConfigManagerTest {
     @Test
     void v10UpgradeAddsBothBulletinProfilesAndPreservesThresholdsAndCustomText() throws Exception {
         TestContext context = context(new FaultFileAccess());
+        List<String> bulletinSections = List.of("Action.Tsunami", "Action.SpecialEarthquake",
+                "Message.Tsunami", "Message.SpecialEarthquake", "Sound.Tsunami", "Sound.SpecialEarthquake");
         writeConfig(context.configPath, config -> {
             config.set("config-version", 10);
-            config.set("Message.Tsunami", null);
-            config.set("Sound.Tsunami", null);
+            config.set("enable_jma_tsunami", null);
             config.set("enable_jma_special_eq", null);
+            bulletinSections.forEach(section -> config.set(section, null));
             config.set("minimum_intensity.jma_eew", "5-");
             config.set("Message.Alert.title", "CUSTOM");
         });
+        byte[] original = Files.readAllBytes(context.configPath);
+
         assertEquals(ConfigManager.Outcome.UPGRADED, context.manager.prepareConfig().outcome());
         YamlConfiguration config = load(context.configPath);
-        assertTrue(Files.exists(context.dataDirectory.resolve("config.yml.v10.bak")));
+        assertArrayEquals(original, Files.readAllBytes(context.dataDirectory.resolve("config.yml.v10.bak")));
+        assertEquals(ConfigManager.CURRENT_CONFIG_VERSION, config.getInt("config-version"));
+        assertTrue(config.getBoolean("enable_jma_tsunami"));
         assertTrue(config.getBoolean("enable_jma_special_eq"));
-        assertEquals(defaults().getString("Message.Tsunami.broadcast"), config.getString("Message.Tsunami.broadcast"));
+        YamlConfiguration defaults = defaults();
+        for (String section : bulletinSections) {
+            assertTrue(config.isConfigurationSection(section), section);
+            assertEquals(defaults.getConfigurationSection(section).getValues(false),
+                    config.getConfigurationSection(section).getValues(false), section);
+        }
         assertEquals("block.note_block.pling", config.getString("Sound.Tsunami.type"));
         assertEquals("CUSTOM", config.getString("Message.Alert.title"));
         assertEquals("5-", config.getString("minimum_intensity.jma_eew"));
@@ -270,8 +281,9 @@ class ConfigManagerTest {
 
         assertEquals("backup creation", error.stage());
         assertArrayEquals(original, Files.readAllBytes(context.configPath));
-        assertFalse(Files.exists(context.dataDirectory.resolve("config.yml.tmp")));
-        assertFalse(Files.exists(context.dataDirectory.resolve("config.yml.v10.bak.tmp")));
+        try (Stream<Path> remaining = Files.list(context.dataDirectory)) {
+            assertTrue(remaining.allMatch(context.configPath::equals), "Only the original config should remain");
+        }
     }
 
     @Test

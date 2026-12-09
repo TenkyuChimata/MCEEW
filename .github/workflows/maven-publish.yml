@@ -59,6 +59,9 @@ jobs:
         fi
         core_jar="${core_jars[0]}"
         core_entries="$(jar tf "$core_jar")"
+        for class in jma/JmaBulletinTracker jma/TsunamiSnapshot jma/SpecialEarthquakeReports message/MinimumIntensity; do
+          grep -Fx "jp/wolfx/mceew/$class.class" <<<"$core_entries"
+        done
 
         if grep -Eq '^(org/bukkit|io/papermc|dev/folia|com/velocitypowered|net/kyori/adventure|org/bstats)/' <<<"$core_entries"; then
           echo "The core Jar contains a platform API class."
@@ -77,7 +80,8 @@ jobs:
           exit 1
         fi
         while IFS= read -r class_file; do
-          major="$(od -An -tu2 -j6 -N2 --endian=big "$class_file" | tr -d ' ')"
+          major_hex="$(od -An -tx1 -j6 -N2 "$class_file" | tr -d ' ')"
+          major=$((16#$major_hex))
           if [[ "$major" != 55 ]]; then
             echo "$class_file targets class major $major instead of 55."
             exit 1
@@ -116,21 +120,14 @@ jobs:
 
         expected_version="$(mvn -q -pl mceew-bukkit help:evaluate \
           -Dexpression=project.version -DforceStdout)"
-        if [[ -z "$expected_version" ]]; then
-          echo "Maven returned an empty Bukkit project version."
-          exit 1
-        fi
-        unzip -p "$plugin_jar" plugin.yml | grep -Fx "version: $expected_version"
-        unzip -p "$plugin_jar" plugin.yml | grep -Fx 'main: jp.wolfx.mceew.MCEEW'
-        unzip -p "$plugin_jar" plugin.yml | grep -Fx 'folia-supported: true'
-        unzip -p "$plugin_jar" plugin.yml | grep -Fx 'api-version: 1.13'
-        unzip -p "$plugin_jar" config.yml | grep -Fx 'config-version: 10'
+        ruby .github/scripts/check-platform-jar.rb bukkit "$plugin_jar" "$expected_version" mceew-core/target/mceew-core-*.jar
 
         class_dir="$(mktemp -d)"
         trap 'rm -rf "$class_dir"' EXIT
         unzip -q "$plugin_jar" 'jp/wolfx/mceew/*.class' -d "$class_dir"
         while IFS= read -r class_file; do
-          major="$(od -An -tu2 -j6 -N2 --endian=big "$class_file" | tr -d ' ')"
+          major_hex="$(od -An -tx1 -j6 -N2 "$class_file" | tr -d ' ')"
+          major=$((16#$major_hex))
           if [[ "$major" != 55 ]]; then
             echo "$class_file targets class major $major instead of 55."
             exit 1
@@ -153,7 +150,7 @@ jobs:
           echo "The Velocity Jar contains a platform API or bStats class."
           exit 1
         fi
-        if grep -Eq '^(com/google/gson|org/yaml/snakeyaml)/' <<<"$jar_entries"; then
+        if grep -Eq '(^|/)(com/google/gson|org/yaml/snakeyaml)/' <<<"$jar_entries"; then
           echo "The Velocity Jar contains an unrelocated library."
           exit 1
         fi
@@ -179,33 +176,7 @@ jobs:
 
         expected_version="$(mvn -q -pl mceew-velocity help:evaluate \
           -Dexpression=project.version -DforceStdout)"
-        metadata_version="$(unzip -p "$velocity_jar" velocity-plugin.json | \
-          python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')"
-        metadata_main="$(unzip -p "$velocity_jar" velocity-plugin.json | \
-          python3 -c 'import json, sys; print(json.load(sys.stdin)["main"])')"
-        test "$metadata_version" = "$expected_version"
-        test "$metadata_main" = 'jp.wolfx.mceew.velocity.MCEEWVelocity'
-        unzip -p "$velocity_jar" config.yml | grep -Fx 'platform_config_version: 1'
-        unzip -p "$velocity_jar" config.yml | grep -Fx '  enabled: true'
-        unzip -p "$velocity_jar" config.yml | grep -Fx 'notifications:'
-        unzip -p "$velocity_jar" config.yml | grep -Fx '  time_format: "yyyy-MM-dd HH:mm:ss"'
-        unzip -p "$velocity_jar" config.yml | grep -Fx '    broadcast: true'
-        unzip -p "$velocity_jar" config.yml | grep -Fx '    alert: true'
-        for key in enable_jp enable_sc enable_fj enable_cwa enable_cenceew enable_cq; do
-          unzip -p "$velocity_jar" config.yml | grep -Fx "    $key: true"
-        done
-        for source in jma_alert jma_forecast sichuan fujian cwa cenc_eew chongqing jma_eqlist cenc_eqlist; do
-          unzip -p "$velocity_jar" config.yml | grep -Fx "    $source:"
-        done
-        unzip -p "$velocity_jar" config.yml | grep -A3 -Fx '    jma_eqlist:' | \
-          grep -Fx '      broadcast: true'
-        unzip -p "$velocity_jar" config.yml | grep -A3 -Fx '    cenc_eqlist:' | \
-          grep -Fx '      broadcast: true'
-        if unzip -p "$velocity_jar" config.yml | grep -Eq \
-          '^[[:space:]]*(platform-config-version|time-format|jma-alert|jma-forecast|cenc-eew|jma-eqlist|cenc-eqlist):'; then
-          echo "The Velocity config contains a retired kebab-case identifier."
-          exit 1
-        fi
+        ruby .github/scripts/check-platform-jar.rb velocity "$velocity_jar" "$expected_version" mceew-core/target/mceew-core-*.jar
 
         compile_api="$(mvn -q -pl mceew-velocity help:evaluate \
           -Dexpression=velocity.api.version -DforceStdout)"
@@ -218,7 +189,8 @@ jobs:
         core_entries="$(jar tf "${core_jar[0]}")"
         while IFS= read -r class_file; do
           entry="${class_file#"$class_dir/"}"
-          major="$(od -An -tu2 -j6 -N2 --endian=big "$class_file" | tr -d ' ')"
+          major_hex="$(od -An -tx1 -j6 -N2 "$class_file" | tr -d ' ')"
+          major=$((16#$major_hex))
           expected_major=61
           if grep -Fxq "$entry" <<<"$core_entries"; then
             expected_major=55
@@ -327,23 +299,7 @@ jobs:
 
         expected_version="$(mvn -q -pl mceew-bungeecord help:evaluate \
           -Dexpression=project.version -DforceStdout)"
-        metadata_version="$(unzip -p "$bungee_jar" bungee.yml | \
-          awk -F': ' '$1 == "version" { print $2 }')"
-        metadata_main="$(unzip -p "$bungee_jar" bungee.yml | \
-          awk -F': ' '$1 == "main" { print $2 }')"
-        test "$metadata_version" = "$expected_version"
-        test "$metadata_main" = 'jp.wolfx.mceew.bungeecord.MCEEWBungeeCord'
-        unzip -p "$bungee_jar" config.yml | grep -Fx 'platform_config_version: 1'
-        unzip -p "$bungee_jar" config.yml | grep -Fx 'notifications:'
-        unzip -p "$bungee_jar" config.yml | grep -Fx '    broadcast: true'
-        unzip -p "$bungee_jar" config.yml | grep -Fx '    title: true'
-        for source in jma_alert jma_forecast sichuan fujian cwa cenc_eew chongqing jma_eqlist cenc_eqlist; do
-          unzip -p "$bungee_jar" config.yml | grep -Fx "    $source:"
-        done
-        if unzip -p "$bungee_jar" config.yml | grep -Eq '^[[:space:]]*(alert|sound):'; then
-          echo "The BungeeCord config exposes an unsupported alert or sound key."
-          exit 1
-        fi
+        ruby .github/scripts/check-platform-jar.rb bungeecord "$bungee_jar" "$expected_version" mceew-core/target/mceew-core-*.jar
 
         compile_api="$(mvn -q -pl mceew-bungeecord help:evaluate \
           -Dexpression=bungeecord.api.version -DforceStdout)"
@@ -353,7 +309,8 @@ jobs:
         trap 'rm -rf "$class_dir"' EXIT
         unzip -q "$bungee_jar" 'jp/wolfx/mceew/*.class' -d "$class_dir"
         while IFS= read -r class_file; do
-          major="$(od -An -tu2 -j6 -N2 --endian=big "$class_file" | tr -d ' ')"
+          major_hex="$(od -An -tx1 -j6 -N2 "$class_file" | tr -d ' ')"
+          major=$((16#$major_hex))
           if [[ "$major" != 55 ]]; then
             echo "$class_file targets class major $major instead of 55."
             exit 1
@@ -506,9 +463,12 @@ jobs:
         cp "${plugin_jars[0]}" "$runtime/plugins/"
         cp artifacts/mceew-phase1-runtime-smoke.jar "$runtime/plugins/"
         cp '${{ matrix.server }}' "$runtime/velocity.jar"
+        unzip -p "$runtime/velocity.jar" default-velocity.toml | \
+          sed 's/^bind = .*/bind = "127.0.0.1:0"/' > "$runtime/velocity.toml"
+        grep -Fx 'bind = "127.0.0.1:0"' "$runtime/velocity.toml"
         mkdir -p "$runtime/plugins/mceew"
-        cat > "$runtime/plugins/mceew/config.yml" <<'EOF'
-        platform_config_version: 1
+        unzip -p "${plugin_jars[0]}" config.yml | grep -Ex 'platform_config_version: [1-9][0-9]*' > "$runtime/expected-config.yml"
+        cat >> "$runtime/expected-config.yml" <<'EOF'
         global:
           enabled: false
         targets:
@@ -518,6 +478,7 @@ jobs:
         groups: {}
         servers: {}
         EOF
+        cp "$runtime/expected-config.yml" "$runtime/plugins/mceew/config.yml"
         mkdir -p "$runtime/plugins/bStats"
         cat > "$runtime/plugins/bStats/config.txt" <<'EOF'
         enabled=false
@@ -531,17 +492,17 @@ jobs:
         set -o pipefail
         bash "$GITHUB_WORKSPACE/artifacts/smoke-velocity.sh" velocity.jar runtime.log
 
-        grep -F 'Listening on ' runtime.log
+        grep -F 'Listening on /127.0.0.1:' runtime.log
         grep -F 'Loaded plugin mceew ' runtime.log
         grep -F 'MCEEW Velocity ' runtime.log | grep -F 'platform shell initialized.'
         grep -F 'MCEEW Velocity operational runtime is disabled by configuration.' runtime.log
         test "$(grep -Fc '[MCEEW] Plugin version: v' runtime.log)" -ge 2
+        test "$(grep -Fc '[MCEEW] Operational runtime is unavailable.' runtime.log)" -eq 2
         grep -F '[MCEEW] Configuration reloaded successfully.' runtime.log
         grep -F 'MCEEW Velocity scheduler smoke task executed.' runtime.log
         grep -F 'MCEEW Velocity platform shell shut down.' runtime.log
         grep -F 'MCEEW Velocity scheduler smoke probe shut down.' runtime.log
-        test -f plugins/mceew/config.yml
-        grep -Fx 'platform_config_version: 1' plugins/mceew/config.yml
+        cmp expected-config.yml plugins/mceew/config.yml
         grep -Fx '  enabled: false' plugins/mceew/config.yml
         if grep -Fq 'Connected to WebSocket API.' runtime.log; then
           echo "Velocity runtime smoke unexpectedly opened the Wolfx WebSocket."

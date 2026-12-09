@@ -30,18 +30,19 @@ if [[ -s "$commands" ]]; then
 fi
 
 printf '%s\n' '[00:00:07 INFO]: Done (7.00s)!' >> "$runtime_log"
+expected=(eew mceew 'eew info tsunami' 'eew info special VYSE50' 'eew reload')
 deadline=$((SECONDS + 2))
-while (( SECONDS < deadline )) && (( $(wc -l < "$commands") < 3 )); do
+while (( SECONDS < deadline )) && (( $(wc -l < "$commands") < ${#expected[@]} )); do
   sleep 0.01
 done
-if ! diff -u <(printf '%s\n' eew mceew 'eew reload') "$commands"; then
+if ! diff -u <(printf '%s\n' "${expected[@]}") "$commands"; then
   echo 'Unexpected commands before reload completion.' >&2
   exit 1
 fi
 
 printf '%s\n' '[00:00:08 INFO]: Reload is still in progress.' >> "$runtime_log"
 sleep 0.1
-if (( $(wc -l < "$commands") != 3 )); then
+if (( $(wc -l < "$commands") != ${#expected[@]} )); then
   echo 'Velocity smoke emitted shutdown before reload completion.' >&2
   exit 1
 fi
@@ -50,6 +51,6 @@ printf '%s\n' '[00:00:09 INFO]: [MCEEW] Configuration reloaded successfully.' >>
 wait "$producer_pid"
 producer_pid=''
 
-diff -u <(printf '%s\n' eew mceew 'eew reload' shutdown) "$commands"
+diff -u <(printf '%s\n' "${expected[@]}" shutdown) "$commands"
 
 echo 'Velocity smoke readiness regression passed.'

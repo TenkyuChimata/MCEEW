@@ -22,9 +22,12 @@ mkdir -p "$runtime/plugins/MCEEW"
 cp "$plugin_jar" "$runtime/plugins/"
 cp "$proxy_jar" "$runtime/proxy.jar"
 unzip -p "$plugin_jar" config.yml | awk '
-  /^  enabled: true$/ && !disabled { sub(/true/, "false"); disabled = 1 }
+  /^[^ #]/ { in_global = ($0 == "global:") }
+  in_global && /^  enabled: true$/ { sub(/true/, "false"); disabled++ }
   { print }
-' > "$runtime/plugins/MCEEW/config.yml"
+  END { if (disabled != 1) exit 1 }
+' > "$runtime/expected-config.yml"
+cp "$runtime/expected-config.yml" "$runtime/plugins/MCEEW/config.yml"
 mkdir -p "$runtime/plugins/bStats"
 cat > "$runtime/plugins/bStats/config.yml" <<'EOF'
 enabled: false
@@ -47,8 +50,8 @@ printf 'version: 2\nmodules: []\n' > "$runtime/modules.yml"
 printf 'listeners:\n- host: 127.0.0.1:0\n' > "$runtime/config.yml"
 cd "$runtime"
 set -o pipefail
-(sleep 6; echo eew; echo mceew; echo 'eew info jma'; echo 'eew info cenc'; \
-  echo 'eew reload'; sleep 2; echo end) | \
+(sleep 6; printf '%s\n' eew mceew 'eew info jma' 'eew info cenc' \
+  'eew info tsunami' 'eew info special VYSE50' 'eew reload'; sleep 2; echo end) | \
   timeout 30s java -jar proxy.jar 2>&1 | tee runtime.log
 
 grep -F 'Listening on /127.0.0.1:' runtime.log
@@ -58,10 +61,10 @@ grep -F "MCEEW BungeeCord $expected_version platform shell initialized." runtime
 grep -F 'MCEEW BungeeCord operational runtime is disabled by configuration.' runtime.log
 test "$(grep -Fc 'Plugin version: v' runtime.log)" -ge 2
 grep -F 'Platform: BungeeCord / Waterfall' runtime.log
-test "$(grep -Fc 'MCEEW runtime is not currently available.' runtime.log)" -eq 2
+test "$(grep -Fc 'MCEEW runtime is not currently available.' runtime.log)" -eq 4
 grep -F 'Configuration reloaded successfully.' runtime.log
 grep -F 'MCEEW BungeeCord platform shell shut down.' runtime.log
-grep -Fx 'platform_config_version: 1' plugins/MCEEW/config.yml
+cmp expected-config.yml plugins/MCEEW/config.yml
 grep -Fx '  enabled: false' plugins/MCEEW/config.yml
 grep -Fx 'enabled: false' plugins/bStats/config.yml
 

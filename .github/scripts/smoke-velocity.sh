@@ -46,8 +46,8 @@ produce_commands() {
     return 1
   fi
 
-  echo 'Velocity smoke sending: eew, mceew, eew reload' >&2
-  printf '%s\n' eew mceew 'eew reload'
+  echo 'Velocity smoke sending: eew, mceew, eew info tsunami, eew info special VYSE50, eew reload' >&2
+  printf '%s\n' eew mceew 'eew info tsunami' 'eew info special VYSE50' 'eew reload'
 
   if ! wait_for_log "$log_file" "$reload_marker" "$reload_timeout_seconds"; then
     printf '%s\n' shutdown
