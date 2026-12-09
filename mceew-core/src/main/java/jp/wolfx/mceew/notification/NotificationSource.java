@@ -12,7 +12,9 @@ public enum NotificationSource {
     CENC_EEW("mceew.notify.cenc.eew"),
     CHONGQING_EEW("mceew.notify.cq"),
     JMA_EARTHQUAKE_LIST("mceew.notify.jma.eqlist"),
-    CENC_EARTHQUAKE_LIST("mceew.notify.cenc.eqlist");
+    CENC_EARTHQUAKE_LIST("mceew.notify.cenc.eqlist"),
+    JMA_TSUNAMI("mceew.notify.jma.tsunami"),
+    JMA_SPECIAL_EQ("mceew.notify.jma.special");
 
     private final String permissionNode;
 

@@ -19,6 +19,36 @@ import org.junit.jupiter.api.Test;
 
 class BungeeNotificationOrchestrationTest {
     @Test
+    void tsunamiUsesSelectedGroupServerChannelOverridesAndBungeeSuppression() {
+        NotificationSource source = NotificationSource.JMA_TSUNAMI;
+        RuntimeFixture fixture = runtimeFixture(BungeeNotificationTestSupport.config()
+                .group("coast", "lobby")
+                .sourceTarget(source, BungeeConfigSnapshot.TargetMode.SELECTED, Set.of(), Set.of("coast"))
+                .server("lobby", true, true, source, false, true).build());
+        var lobby = fixture.platform.addPlayer("lobby-player", "lobby");
+        var denied = fixture.platform.addPlayer("muted-player", "lobby");
+        var other = fixture.platform.addPlayer("other-player", "survival");
+        denied.permission("mceew.suppress.jma.tsunami", true);
+        fixture.runtime.start();
+        JsonObject warning = jp.wolfx.mceew.testing.WolfxFixtures.recordedReport("jma_tsunami/advisory", "jma_tsunami");
+        warning.addProperty("validUntil", java.time.Instant.now().plusSeconds(120).toString());
+        fixture.connector.attempt(0).message(warning.toString());
+        fixture.connector.attempt(0).message(warning.toString());
+        runAll(fixture);
+        assertTrue(lobby.chats().isEmpty());
+        assertEquals(1, lobby.titles().size());
+        assertTrue(denied.titles().isEmpty());
+        assertTrue(other.titles().isEmpty());
+        assertEquals(1, fixture.platform.consoleMessages().size());
+        assertTrue(fixture.runtime.bulletinInformation(source, "").contains("津波注意報"));
+        assertTrue(fixture.runtime.dispatchTest("special"));
+        runAll(fixture);
+        assertTrue(other.chats().get(0).contains("【テスト】"));
+        assertEquals(1, other.titles().size());
+        assertFalse(fixture.runtime.bulletinInformation(NotificationSource.JMA_SPECIAL_EQ, "").contains("巨大地震注意"));
+    }
+
+    @Test
     void everyFreshRealtimeFixtureFlowsThroughCoreRouterAndBungeeDelivery() {
         RuntimeFixture fixture = runtimeFixture(
                 BungeeNotificationTestSupport.config().build());

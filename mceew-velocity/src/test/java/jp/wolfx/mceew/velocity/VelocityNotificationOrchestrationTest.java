@@ -32,6 +32,40 @@ class VelocityNotificationOrchestrationTest {
     Path temporaryDirectory;
 
     @Test
+    void specialReportsUseTheirOwnTargetPermissionsAndBackendSoundOverride() throws Exception {
+        String yaml = "platform_config_version: 1\nglobal: {sources: {enable_jp: false}}\n"
+                + "minimum_intensity: {jma_eew: 7}\n"
+                + "targets: {default: {mode: none}, sources: {jma_special_eq: {mode: selected, groups: [coast]}}}\n"
+                + "groups: {coast: [lobby]}\nservers: {lobby: {sources: {jma_special_eq: {alert: false}}}}\n";
+        RuntimeFixture fixture = runtimeFixture(true, yaml);
+        var lobby = fixture.environment.addPlayer("lobby-player", "lobby", Set.of());
+        var muted = fixture.environment.addPlayer("muted-player", "lobby", Map.of("mceew.notify.jma.special", Tristate.FALSE));
+        var other = fixture.environment.addPlayer("other-player", "survival", Set.of());
+        fixture.runtime.start();
+        JsonObject frame = recordedReport("jma_special_eq", "jma_special_eq");
+        fixture.connector.attempt(0).message(frame.toString());
+        fixture.environment.scheduler().runAll();
+        assertTrue(lobby.messages().isEmpty());
+        JsonObject report = frame.getAsJsonArray("reports").get(0).getAsJsonObject();
+        report.addProperty("product", "VYSE60");
+        report.addProperty("id", "test-vyse60");
+        report.addProperty("time", java.time.Instant.now().toString());
+        report.remove("issuedAt");
+        report.addProperty("title", "北海道・三陸沖後発地震注意情報");
+        report.remove("label");
+        fixture.connector.attempt(0).message(frame.toString());
+        fixture.connector.attempt(0).message(frame.toString());
+        fixture.environment.scheduler().runAll();
+        assertEquals(1, lobby.messages().size());
+        assertEquals(1, lobby.titles().size());
+        assertTrue(lobby.sounds().isEmpty());
+        assertTrue(muted.messages().isEmpty());
+        assertTrue(other.messages().isEmpty());
+        assertEquals(1, fixture.environment.consoleMessages().size());
+        assertTrue(fixture.runtime.bulletinInformation(NotificationSource.JMA_SPECIAL_EQ, "").contains("定例解説"));
+    }
+
+    @Test
     void everyFreshRealtimeFixtureFlowsThroughCoreFactoryAndVelocityDelivery() throws Exception {
         RuntimeFixture fixture = runtimeFixture(true);
         Set<String> permissions = Set.of(
@@ -345,7 +379,7 @@ class VelocityNotificationOrchestrationTest {
                 1, true,
                 sources[0], sources[1], sources[2],
                 sources[3], sources[4], sources[5],
-                loaded.notificationConfig(), loaded.minimumIntensity());
+                loaded.tsunamiEnabled(), loaded.specialEnabled(), loaded.notificationConfig(), loaded.minimumIntensity());
         NotificationTestSupport.Environment environment = new NotificationTestSupport.Environment();
         TestVelocityApi.CapturingLogger logger = TestVelocityApi.logger();
         VelocityDelayScheduler scheduler = new VelocityDelayScheduler(environment.proxy(), this);

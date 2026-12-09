@@ -24,6 +24,8 @@ final class BungeeConfigSnapshot {
         private final boolean cwa;
         private final boolean cenc;
         private final boolean chongqing;
+        private final boolean tsunami;
+        private final boolean special;
 
         SourceGates(
                 boolean jma,
@@ -33,6 +35,13 @@ final class BungeeConfigSnapshot {
                 boolean cenc,
                 boolean chongqing
         ) {
+            this(jma, sichuan, fujian, cwa, cenc, chongqing, true, true);
+        }
+
+        SourceGates(boolean jma, boolean sichuan, boolean fujian, boolean cwa, boolean cenc,
+                boolean chongqing, boolean tsunami, boolean special) {
+            this.tsunami = tsunami;
+            this.special = special;
             this.jma = jma;
             this.sichuan = sichuan;
             this.fujian = fujian;
@@ -40,6 +49,9 @@ final class BungeeConfigSnapshot {
             this.cenc = cenc;
             this.chongqing = chongqing;
         }
+
+        boolean tsunami() { return tsunami; }
+        boolean special() { return special; }
 
         boolean jma() {
             return jma;

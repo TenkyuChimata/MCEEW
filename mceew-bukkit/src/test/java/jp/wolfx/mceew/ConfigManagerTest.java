@@ -34,6 +34,27 @@ class ConfigManagerTest {
     Path temporaryDirectory;
 
     @Test
+    void v10UpgradeAddsBothBulletinProfilesAndPreservesThresholdsAndCustomText() throws Exception {
+        TestContext context = context(new FaultFileAccess());
+        writeConfig(context.configPath, config -> {
+            config.set("config-version", 10);
+            config.set("Message.Tsunami", null);
+            config.set("Sound.Tsunami", null);
+            config.set("enable_jma_special_eq", null);
+            config.set("minimum_intensity.jma_eew", "5-");
+            config.set("Message.Alert.title", "CUSTOM");
+        });
+        assertEquals(ConfigManager.Outcome.UPGRADED, context.manager.prepareConfig().outcome());
+        YamlConfiguration config = load(context.configPath);
+        assertTrue(Files.exists(context.dataDirectory.resolve("config.yml.v10.bak")));
+        assertTrue(config.getBoolean("enable_jma_special_eq"));
+        assertEquals(defaults().getString("Message.Tsunami.broadcast"), config.getString("Message.Tsunami.broadcast"));
+        assertEquals("block.note_block.pling", config.getString("Sound.Tsunami.type"));
+        assertEquals("CUSTOM", config.getString("Message.Alert.title"));
+        assertEquals("5-", config.getString("minimum_intensity.jma_eew"));
+    }
+
+    @Test
     void firstInstallCreatesTheCompleteCurrentConfigurationWithoutBackup() throws Exception {
         TestContext context = context(new FaultFileAccess());
 
@@ -191,7 +212,7 @@ class ConfigManagerTest {
 
         assertEquals(ConfigManager.Outcome.REPAIRED, result.outcome());
         assertTrue(load(context.configPath).getBoolean("enable_cq"));
-        assertTrue(Files.exists(context.dataDirectory.resolve("config.yml.v10.bak")));
+        assertTrue(Files.exists(context.dataDirectory.resolve("config.yml.v" + ConfigManager.CURRENT_CONFIG_VERSION + ".bak")));
     }
 
     @Test
@@ -353,7 +374,7 @@ class ConfigManagerTest {
         assertEquals("keep-me", load(context.configPath).getString("future-setting"));
         assertEquals(0, files.writeCount);
         assertEquals(0, backupCount(context.dataDirectory));
-        assertTrue(context.logs.contains("newer than supported v10"));
+        assertTrue(context.logs.contains("newer than supported v" + ConfigManager.CURRENT_CONFIG_VERSION));
     }
 
     @Test

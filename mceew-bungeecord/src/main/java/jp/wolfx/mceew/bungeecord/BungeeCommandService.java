@@ -1,6 +1,7 @@
 package jp.wolfx.mceew.bungeecord;
 
 import java.util.function.Consumer;
+import jp.wolfx.mceew.notification.NotificationSource;
 
 interface BungeeCommandService {
     enum TestOutcome {
@@ -13,6 +14,8 @@ interface BungeeCommandService {
     String latestJmaEarthquakeInformation();
 
     String latestCencEarthquakeInformation();
+
+    String bulletinInformation(NotificationSource source, String product);
 
     TestOutcome dispatchTest(String sourceKey);
 

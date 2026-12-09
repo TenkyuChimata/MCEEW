@@ -23,6 +23,8 @@ final class BungeePermissions {
         permissions.put(NotificationSource.CHONGQING_EEW, "mceew.suppress.cq");
         permissions.put(NotificationSource.JMA_EARTHQUAKE_LIST, "mceew.suppress.jma.eqlist");
         permissions.put(NotificationSource.CENC_EARTHQUAKE_LIST, "mceew.suppress.cenc.eqlist");
+        permissions.put(NotificationSource.JMA_TSUNAMI, "mceew.suppress.jma.tsunami");
+        permissions.put(NotificationSource.JMA_SPECIAL_EQ, "mceew.suppress.jma.special");
         SOURCE_SUPPRESSION = Collections.unmodifiableMap(permissions);
     }
 

@@ -38,10 +38,14 @@ public final class WolfxFixtures {
     }
 
     public static JsonObject recordedReport(String name) {
+        return recordedReport(name, name.equals("cwa_eew") ? name : "jma_eew");
+    }
+
+    public static JsonObject recordedReport(String name, String wireType) {
         JsonObject report = JsonParser.parseString(read("/wolfx/" + name + ".json")).getAsJsonObject();
         // HTTP samples lack the WebSocket envelope's discriminator.
         if (!report.has("type")) {
-            report.addProperty("type", name.equals("cwa_eew") ? name : "jma_eew");
+            report.addProperty("type", wireType);
         }
         return report;
     }

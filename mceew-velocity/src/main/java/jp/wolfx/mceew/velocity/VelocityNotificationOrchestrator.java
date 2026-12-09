@@ -9,6 +9,7 @@ import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
+import jp.wolfx.mceew.jma.JmaBulletin;
 import jp.wolfx.mceew.notification.NotificationSource;
 
 /** Converts fresh/cache-changed processing results into deferred notification events. */
@@ -30,7 +31,9 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
     }
 
     void accept(VelocityMessageProcessor.ProcessingResult result) {
-        if (result.outcome() == VelocityMessageProcessor.Outcome.FRESH_REALTIME) {
+        if (result.outcome() == VelocityMessageProcessor.Outcome.JMA_BULLETINS) {
+            for (JmaBulletin notice : result.bulletins()) dispatcher.dispatch(bulletin(notice));
+        } else if (result.outcome() == VelocityMessageProcessor.Outcome.FRESH_REALTIME) {
             dispatcher.dispatch(realtime(result.realtimeEvent()));
         } else if (result.outcome() == VelocityMessageProcessor.Outcome.CACHE_CHANGED) {
             dispatcher.dispatch(earthquakeList(result.earthquakeList()));
@@ -38,6 +41,12 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
     }
 
     void dispatchTest(String sourceKey) {
+        NotificationSource source = JmaBulletin.commandSource(sourceKey);
+        if (source != null) {
+            JmaBulletin example = JmaBulletin.test(source);
+            dispatcher.dispatch(bulletin(example));
+            return;
+        }
         VelocityNotificationEvent event;
         switch (sourceKey) {
             case "forecast":
@@ -89,6 +98,12 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
                 throw new IllegalArgumentException("Unknown test source: " + sourceKey);
         }
         dispatcher.dispatchTest(event, TEST_WARNING);
+    }
+
+    private VelocityNotificationEvent bulletin(JmaBulletin notice) {
+        NotificationSource source = notice.source();
+        return deferred(source, VelocityNotificationEvent.DeliveryStyle.REGIONAL, channels -> NotificationIntentFactory.fromBulletin(
+                notice, config.source(source).profile(), channels.chat(), channels.title(), channels.sound()));
     }
 
     private VelocityNotificationEvent testJma(

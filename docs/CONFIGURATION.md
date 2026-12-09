@@ -10,15 +10,15 @@ browse the full defaults for [Bukkit](../mceew-bukkit/src/main/resources/config.
 
 ## Sources and channels
 
-The six `enable_*` switches control early warnings. On Bukkit they are at the
+Six source switches control early warnings. Two more control JMA tsunami and special earthquake announcements. On Bukkit they are at the
 top of the file. On proxies they are under `global.sources`. JMA and CENC
 earthquake reports have separate chat switches. Players can still use
 `/eew info jma` and `/eew info cenc` with report broadcasts turned off. The
-first report received from each source fills the cache silently.
+first report received from each of those two earthquake lists fills its cache silently.
 
 The plugin uses one Wolfx WebSocket connection. The Chinese Open API guide
 lists CWA's HTTP feed for mainland China. The public WebSocket guide lists
-seven of MCEEW's eight feeds. MCEEW accepts `cwa_eew` frames when available.
+nine of MCEEW's ten feeds. MCEEW accepts `cwa_eew` frames when available.
 [Wolfx Open API](https://wolfx.jp/zh/docs/open-api) · [WebSocket guide](https://wolfx.jp/docs/websocket)
 
 | Feed | Bukkit message section | Proxy source key | Warning switch | Permission suffix |
@@ -32,6 +32,105 @@ seven of MCEEW's eight feeds. MCEEW accepts `cwa_eew` frames when available.
 | Chongqing | `Chongqing` | `chongqing` | `enable_cq` | `cq` |
 | JMA earthquake report | `Jma` | `jma_eqlist` | — | `jma.eqlist` |
 | CENC earthquake report | `Cenc` | `cenc_eqlist` | — | `cenc.eqlist` |
+| JMA tsunami | `Tsunami` | `jma_tsunami` | `enable_jma_tsunami` | `jma.tsunami` |
+| JMA special earthquake | `SpecialEarthquake` | `jma_special_eq` | `enable_jma_special_eq` | `jma.special` |
+
+## JMA tsunami and special earthquake information
+
+Both switches default to `true` and control automatic notifications. Cache queries
+and explicitly marked test notifications work with either switch off. Put the
+switches at the top level on Bukkit or under `global.sources` on a proxy.
+These products use official classifications. The `minimum_intensity` thresholds
+continue to govern the earthquake feeds listed below.
+
+### Tsunami status
+
+`/eew info tsunami` checks the cached snapshot against the current clock. It shows the
+national warning and forecast areas, a representative first wave and forecast height,
+and the latest related observations with their own issue times. Times are in Japan
+Standard Time and follow the configured date format. Area summaries show up to two
+names per level and a count of the remaining areas.
+
+| Situation | Player delivery |
+| --- | --- |
+| Verified major warning, warning or advisory already in force | Announce once, including on the first connection. A repeated snapshot after reconnect stays quiet. |
+| New or expanded alert or increase in an area's alert level | Chat, title, subtitle and supported sound. A forecast on its own uses chat. |
+| Downgrade, correction, bulletin cancellation, official lifting or official deadline | A dated chat update. A correction that raises a region's alert can also use title and sound. |
+| Coastal or offshore observation | A chat update for that observation product. Observed waves and coastal estimates are labeled separately. A cancelled observation withdraws only that product. |
+| A previously announced hazard loses verification | A single status message, including when its verification deadline passes during a disconnect. Fresh verification of the same official state restores the status in chat. |
+
+The national product is VTSE41. VTSE51 and VTSE52 each have their own report ID,
+publication time and cancellation status. Their areas and observation stations are
+interpreted within that report. The official wave description takes precedence over a
+numeric height. The display retains qualitative descriptions such as `巨大` and
+`高い`, bounds such as `１０ｍ超` and `以上`, and conditions such as `上昇中`.
+
+| API state or field | Interpretation in MCEEW |
+| --- | --- |
+| `active`, `forecast_only` | Official warning/advisory or forecast-only snapshot, subject to verification. |
+| `cleared`, `none_reported` | Explicit official lifting, or the official classification “津波なし”, respectively. |
+| `expired`, `report.validUntil` | The official report's period has ended. Only an explicit lifting is displayed as 解除. |
+| `report.status: cancelled` | The bulletin was withdrawn. The current national situation is unknown. |
+| `unknown`, `uninitialized`, missing authority | Status unknown or awaiting data. Empty areas carry no independent safety meaning. |
+| `trusted`, root `validUntil` | Current use requires a verified snapshot and a valid future deadline. A local timer detects expiration during silence. Queries and pending notifications check the clock again. |
+| `reason`, `lastKnown` | Diagnostic reason and historical reference. Only a verified current snapshot supplies current areas or waves. |
+| Connection loss | The query immediately reports the disconnection and checks the last verification deadline. After reconnect it waits for a fresh snapshot. A brief outage within the lease produces no repeat broadcast. |
+
+The existing aggregate socket queries both feeds at startup and after reconnection.
+A change to the cache digest or a renewed verification deadline alone stays silent.
+[Wolfx Open API](https://wolfx.jp/docs/open-api) · [WebSocket queries](https://wolfx.jp/docs/websocket)
+
+### Special earthquake reports
+
+`/eew info special` lists the most recently received report for each product, with
+its issue time and revision status. These are dated publication records. Use
+`/eew info special VYSE50` (or another code below) to read one report's official
+body, supplementary or cancellation notice, next-publication information and
+referenced appendix privately in the command response.
+
+| Code | Official product | Automatic delivery |
+| --- | --- | --- |
+| VYSE50 | 南海トラフ地震臨時情報 | 巨大地震警戒 and 巨大地震注意 use title and supported sound as well as chat. 調査中 and 調査終了 use chat. |
+| VYSE51 | 南海トラフ地震臨時情報に関する解説情報 | Chat, with the official title and category. |
+| VYSE52 | 南海トラフ地震関連解説情報 | Chat. A 定例解説 uses a subdued heading. |
+| VYSE60 | 北海道・三陸沖後発地震注意情報 | Chat, title and supported sound. |
+
+At cold start the first snapshot fills the history silently. On reconnect MCEEW
+compares each product with the last cached version. It announces missed publications,
+corrections and withdrawals from the previously monitored period if dated within the
+past 24 hours. A previously unseen product dating from before the last confirmed
+snapshot enters the cache silently. When a known report changes to corrected or
+withdrawn and retains its original issue times, MCEEW announces that change if the
+outage lasted at most 24 hours. A late report can update the cache even when it is
+too old to announce. This limit applies only to catch-up notifications. Withdrawals use chat. Report IDs are
+opaque. When the publication time, transmission time and revision status cannot
+establish an order, MCEEW keeps the accepted report.
+The plugin derives no ongoing alert period from past reports.
+[JMA Nankai information categories](https://www.jma.go.jp/jma/kishou/know/jishin/nteq/info_criterion.html) · [JMA Hokkaido–Sanriku information](https://www.jma.go.jp/jma/kishou/know/jishin/nceq/info_guide.html)
+
+### Delivery controls and placeholders
+
+On Bukkit, `Action.Tsunami` and `Action.SpecialEarthquake` each accept
+`broadcast`, `title` and `alert`. They work together with the global `Action`
+switches. Edit templates and sounds in the matching `Message` and `Sound`
+sections. On proxies use the source keys in the table above for
+`notifications.sources`, `targets.sources` and `servers.<backend>.sources`.
+The title and sound switches apply to the prominent notices listed above.
+Velocity supports sound on a connected backend with a compatible client.
+BungeeCord and Waterfall deliver chat and titles.
+
+| Applies to | Placeholders |
+| --- | --- |
+| Both | `%headline%`, `%action%`, `%status_color%`, `%source_label%`, `%time_label%`, `%product%`, `%report_id%`, `%report_title%`, `%report_time%` (JST), `%event_ids%`, `%text%` |
+| National tsunami | `%areas%` grouped by official level, `%primary_areas%` for a short subtitle, `%changes%` for area changes, `%first_wave%`, `%forecast_height%`, `%station%` for a representative station forecast or high tide, `%comment%`, `%reason%`, `%valid_until%` (verification), `%official_until%` (official deadline) |
+| Tsunami observation | `%observed%` for a representative measurement, `%estimated%` for a coastal estimate, `%observed_first_wave%` and `%estimated_first_wave%` for the corresponding site's first wave, `%station%` for a station forecast, `%comment%` |
+| Special earthquake | `%kind%`, `%code%`, `%label%`, `%notice%`, `%next%`, `%appendix%` |
+
+Use optional template sections for fields that may be absent, for example
+`{?\n観測 %observed%}`. Long official text and appendices are opt-in for automatic
+delivery. `/eew test tsunami` and `/eew test special` use fixed examples, prefix
+all text channels with `【テスト】`, and leave the live caches available to players.
+
 
 ## Minimum intensity
 
@@ -188,7 +287,7 @@ Use the suffixes in the source table above for per-feed permissions.
 
 - **Bukkit and Velocity.** Players receive notifications by default. Deny `mceew.notify.all` to silence everything, or deny a single node such as `mceew.notify.jma.forecast` to mute just JMA forecasts.
 - **BungeeCord and Waterfall.** Grant `mceew.suppress.all` to mute everything, or grant `mceew.suppress.jma.forecast` to mute that feed. Grant proxy administrators `mceew.admin` explicitly. A permission provider that expands `mceew.*` can also grant suppression nodes.
-- **Test and reload.** Use the server console or an operator on Bukkit. Proxy players need `mceew.admin`. On a proxy, `/eew test` with a source sends the simulated alert through the configured targets and permissions. Its separate test announcement is visible across the proxy.
+- **Test and reload.** Use the server console or an operator on Bukkit. Proxy players need `mceew.admin`. Each proxy test uses its source's targets and permissions. EEW tests also send a proxy-wide test announcement. The tsunami and special earthquake tests mark each delivered message and title with `【テスト】`.
 
 ## Message placeholders
 
@@ -197,8 +296,9 @@ Set `time_format` on Bukkit or `notifications.time_format` on a proxy to
 change the displayed origin time. Its default is `yyyy-MM-dd HH:mm:ss`.
 The JMA and CENC report templates also control the text returned by `/eew info`.
 
-JMA times use JST (UTC+9). The other feeds use UTC+8. `%report_time%` keeps
-the issue time as supplied.
+JMA times use JST (UTC+9). The other feeds use UTC+8. Tsunami and special earthquake
+reports use the configured format for their JST issue times. The following table
+covers the early warning and earthquake list feeds.
 A JMA list entry that has only minute precision keeps that precision.
 
 Wrap an optional label, its value and any separator in `{?...}`. The section
@@ -245,7 +345,11 @@ from predicted arrival. The templates therefore show the affected areas.
 
 ## Upgrading existing templates
 
-Bukkit configuration v10 upgrades individual settings that exactly match a
+Bukkit configuration v11 adds the two source switches, notification profiles and
+channel settings. An upgrade from v10 saves `config.yml.v10.bak` and fills in
+missing defaults. Existing proxy v1 configurations obtain the new source profiles
+from the bundled defaults. Earlier Bukkit configurations also receive the v10
+template migration, which upgrades individual settings that exactly match a
 bundled 2.9.x or previous 2.10.0 default. The migration saves the original
 file (for v9, `config.yml.v9.bak`). The proxies keep platform configuration
 v1 and select the new defaults in memory for the same exact matches.

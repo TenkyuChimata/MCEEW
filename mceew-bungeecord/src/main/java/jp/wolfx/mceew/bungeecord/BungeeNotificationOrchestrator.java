@@ -8,6 +8,7 @@ import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
+import jp.wolfx.mceew.jma.JmaBulletin;
 import jp.wolfx.mceew.notification.NotificationSource;
 
 /** Converts eligible processing results into deferred, Bungee-delivered core intents. */
@@ -30,7 +31,9 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
 
     @Override
     public void accept(BungeeMessageProcessor.ProcessingResult result) {
-        if (result.outcome() == BungeeMessageProcessor.Outcome.FRESH_REALTIME) {
+        if (result.outcome() == BungeeMessageProcessor.Outcome.JMA_BULLETINS) {
+            for (JmaBulletin notice : result.bulletins()) dispatcher.dispatch(bulletin(notice));
+        } else if (result.outcome() == BungeeMessageProcessor.Outcome.FRESH_REALTIME) {
             dispatcher.dispatch(realtime(result.realtimeEvent()));
         } else if (result.outcome() == BungeeMessageProcessor.Outcome.CACHE_CHANGED) {
             dispatcher.dispatch(earthquakeList(result.earthquakeList()));
@@ -39,6 +42,11 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
 
     @Override
     public boolean dispatchTest(String sourceKey) {
+        NotificationSource source = JmaBulletin.commandSource(sourceKey);
+        if (source != null) {
+            JmaBulletin example = JmaBulletin.test(source);
+            return dispatcher.dispatch(bulletin(example));
+        }
         BungeeNotificationEvent event;
         switch (sourceKey) {
             case "forecast":
@@ -90,6 +98,12 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
                 throw new IllegalArgumentException("Unknown test source: " + sourceKey);
         }
         return dispatcher.dispatchTest(event, TEST_WARNING);
+    }
+
+    private BungeeNotificationEvent bulletin(JmaBulletin notice) {
+        NotificationSource source = notice.source();
+        return deferred(source, channels -> NotificationIntentFactory.fromBulletin(
+                notice, profile(source), channels.broadcast(), channels.title(), false));
     }
 
     private BungeeNotificationEvent testJma(

@@ -22,7 +22,8 @@ public final class WebSocketConnectionManager {
     static final String JMA_QUERY = "query_jmaeqlist";
     static final String CENC_QUERY = "query_cenceqlist";
     static final long BOOTSTRAP_QUERY_INTERVAL_MILLIS = 1200L;
-    static final List<String> BOOTSTRAP_QUERIES = List.of(JMA_QUERY, CENC_QUERY);
+    static final List<String> BOOTSTRAP_QUERIES = List.of(JMA_QUERY, CENC_QUERY,
+            "query_jmatsunami", "query_jmaspecialeq");
     static final int MAX_TEXT_CHARACTERS = 1024 * 1024;
     static final long CONNECT_TIMEOUT_MILLIS = 20_000L;
     static final long KEEPALIVE_INTERVAL_MILLIS = 30_000L;
@@ -56,6 +57,7 @@ public final class WebSocketConnectionManager {
     private final Connector connector;
     private final DelayScheduler delayScheduler;
     private final Consumer<String> messageConsumer;
+    private final Consumer<Boolean> connectionListener;
     private final Logger logger;
     private final long initialReconnectDelayMillis;
 
@@ -80,6 +82,14 @@ public final class WebSocketConnectionManager {
             long reconnectDelay,
             TimeUnit reconnectDelayUnit
     ) {
+        this(connector, delayScheduler, messageConsumer, open -> {}, logger, reconnectDelay, reconnectDelayUnit);
+    }
+
+    public WebSocketConnectionManager(
+            Connector connector, DelayScheduler delayScheduler, Consumer<String> messageConsumer,
+            Consumer<Boolean> connectionListener, Logger logger, long reconnectDelay, TimeUnit reconnectDelayUnit
+    ) {
+        this.connectionListener = Objects.requireNonNull(connectionListener, "connectionListener");
         this.connector = Objects.requireNonNull(connector, "connector");
         this.delayScheduler = Objects.requireNonNull(delayScheduler, "delayScheduler");
         this.messageConsumer = Objects.requireNonNull(messageConsumer, "messageConsumer");
@@ -121,6 +131,7 @@ public final class WebSocketConnectionManager {
             token = ++generation;
             oldSocket = activeSocket;
             activeSocket = null;
+            connectionListener.accept(false);
             oldConnection = connecting;
             connecting = null;
             oldConnectTimeout = scheduledConnectTimeout;
@@ -159,6 +170,7 @@ public final class WebSocketConnectionManager {
             generation++;
             oldSocket = activeSocket;
             activeSocket = null;
+            connectionListener.accept(false);
             oldConnection = connecting;
             connecting = null;
             oldConnectTimeout = scheduledConnectTimeout;
@@ -322,6 +334,7 @@ public final class WebSocketConnectionManager {
             connecting = null;
             connectTimeout = scheduledConnectTimeout;
             scheduledConnectTimeout = null;
+            connectionListener.accept(false);
             state = ConnectionState.DISCONNECTED;
             reconnectToken = ++generation;
         }
@@ -347,6 +360,7 @@ public final class WebSocketConnectionManager {
                 return;
             }
             activeSocket = null;
+            connectionListener.accept(false);
             bootstrap = scheduledBootstrap;
             scheduledBootstrap = null;
             liveness = scheduledLiveness;
@@ -671,6 +685,7 @@ public final class WebSocketConnectionManager {
                 scheduledReconnect = null;
                 nextReconnectDelayMillis = initialReconnectDelayMillis;
                 state = ConnectionState.CONNECTED;
+                connectionListener.accept(true);
                 startBootstrap = bootstrapGeneration != token;
                 if (startBootstrap) {
                     bootstrapGeneration = token;
@@ -758,6 +773,7 @@ public final class WebSocketConnectionManager {
                     return CompletableFuture.completedFuture(null);
                 }
                 activeSocket = null;
+                connectionListener.accept(false);
                 bootstrap = scheduledBootstrap;
                 scheduledBootstrap = null;
                 liveness = scheduledLiveness;

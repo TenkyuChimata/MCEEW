@@ -3,6 +3,7 @@ package jp.wolfx.mceew.notification;
 import java.util.Objects;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
+import jp.wolfx.mceew.jma.JmaBulletin;
 import jp.wolfx.mceew.message.FujianEewEvent;
 import jp.wolfx.mceew.message.JmaEewEvent;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
@@ -19,6 +20,22 @@ public final class NotificationIntentFactory {
     private static final int TITLE_FADE_OUT_TICKS = 20;
 
     private NotificationIntentFactory() {
+    }
+
+    public static NotificationIntent fromBulletin(JmaBulletin bulletin, NotificationProfile profile,
+            boolean chat, boolean title, boolean sound) {
+        boolean current = bulletin.isCurrent();
+        NotificationIntent.ChatNotice message = current && chat
+                ? new NotificationIntent.ChatNotice(bulletin.render(profile.getBroadcastTemplate())) : null;
+        NotificationIntent.TitleNotice heading = current && bulletin.prominent() && title
+                ? new NotificationIntent.TitleNotice(
+                        new NotificationIntent.ChatNotice(bulletin.render(profile.getTitleTemplate())),
+                        new NotificationIntent.ChatNotice(bulletin.render(profile.getSubtitleTemplate())),
+                        TITLE_FADE_IN_TICKS, TITLE_STAY_TICKS, TITLE_FADE_OUT_TICKS) : null;
+        NotificationIntent.SoundNotice tone = current && bulletin.prominent() && sound
+                ? new NotificationIntent.SoundNotice(profile.getSoundKey(), profile.getSoundVolume(), profile.getSoundPitch())
+                : null;
+        return new NotificationIntent(bulletin.source(), message != null, message, heading, tone);
     }
 
     public static NotificationIntent fromRealtime(

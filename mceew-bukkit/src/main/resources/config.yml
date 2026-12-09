@@ -23,6 +23,10 @@
 # Enable Japan JMA EEW broadcast
 enable_jp: true
 
+# Automatic JMA tsunami and special earthquake notices. Cache lookups stay available.
+enable_jma_tsunami: true
+enable_jma_special_eq: true
+
 # Enable Sichuan EEW broadcast
 enable_sc: true
 
@@ -68,7 +72,31 @@ Action:
   # Enable China CENC report broadcast
   cenc: true
 
+  # Per-source channels also respect the global Action switches above.
+  Tsunami:
+    broadcast: true
+    title: true
+    alert: true
+  SpecialEarthquake:
+    broadcast: true
+    title: true
+    alert: true
+
 Message:
+  Tsunami:
+    broadcast: "%status_color%%source_label% %headline%{?　%action%}\
+      {?\n&f%areas%}{?\n&f変更 %changes%}\
+      {?\n&f予想される高さ %forecast_height%}{?\n&f第１波 %first_wave%}\
+      {?\n&f観測 %observed%}{?\n&f沿岸推定 %estimated%}\
+      {?\n&7%time_label% %report_time% JST}"
+    title: "%status_color%%headline%{?　%action%}"
+    subtitle: "{?&f%primary_areas%}"
+
+  SpecialEarthquake:
+    broadcast: "%status_color%気象庁 %headline%{?　%action%}{?\n&7発表 %report_time% JST}"
+    title: "%status_color%%headline%{?　%action%}"
+    subtitle: "{?&f%report_time% JST}"
+
   # Japan JMA EEW alert report
   Alert:
     # Set the chat message format
@@ -153,6 +181,14 @@ Message:
     subtitle: "{?&e%region%}{?　&f预估最大烈度 %shindo%度}"
 
 Sound:
+  Tsunami:
+    type: "block.note_block.pling"
+    volume: 1.0
+    pitch: 1.0
+  SpecialEarthquake:
+    type: "block.note_block.pling"
+    volume: 1.0
+    pitch: 1.0
   # Japan JMA EEW alert sound
   Alert:
     # Set the alert sound type
@@ -193,4 +229,4 @@ Sound:
     pitch: 1.0
 
 # Do not change this value
-config-version: 10
+config-version: 11

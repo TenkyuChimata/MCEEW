@@ -14,6 +14,8 @@ class BungeeNotificationSourcesTest {
     void canonicalConfigMappingMatchesVelocityVocabulary() {
         Map<String, NotificationSource> expected = new LinkedHashMap<>();
         expected.put("jma_alert", NotificationSource.JMA_ALERT);
+        expected.put("jma_tsunami", NotificationSource.JMA_TSUNAMI);
+        expected.put("jma_special_eq", NotificationSource.JMA_SPECIAL_EQ);
         expected.put("jma_forecast", NotificationSource.JMA_FORECAST);
         expected.put("sichuan", NotificationSource.SICHUAN_EEW);
         expected.put("fujian", NotificationSource.FUJIAN_EEW);

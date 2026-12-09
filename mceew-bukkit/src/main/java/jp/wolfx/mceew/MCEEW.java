@@ -37,15 +37,15 @@ public final class MCEEW extends JavaPlugin {
                 new BukkitNotificationDispatcher(platformScheduler, getLogger());
         runtime = new BukkitMceewRuntime(earthquakeInfoCache, notificationDispatcher);
         configManager = ConfigManager.forPlugin(this);
+        WebSocketConnectionManager.DelayScheduler delays = (task, delay, unit) ->
+                platformScheduler.runAsyncDelayed(task, delay, unit)::cancel;
+        runtime.monitorTsunamiDeadlines(delays);
         webSocketManager = new WebSocketConnectionManager(
                 listener -> client.newWebSocketBuilder()
                         .buildAsync(URI.create("wss://ws-api.wolfx.jp/all_eew"), listener),
-                (task, delay, unit) -> {
-                    PlatformScheduler.TaskHandle handle =
-                            platformScheduler.runAsyncDelayed(task, delay, unit);
-                    return handle::cancel;
-                },
+                delays,
                 runtime::handleWebSocketMessage,
+                runtime::connectionChanged,
                 getLogger(),
                 5,
                 TimeUnit.SECONDS
@@ -179,6 +179,7 @@ public final class MCEEW extends JavaPlugin {
     public void onDisable() {
         if (webSocketManager != null) {
             webSocketManager.stop();
+            runtime.stopTsunamiDeadlines();
         }
         if (platformScheduler != null) {
             platformScheduler.cancelTasks();

@@ -1,13 +1,14 @@
 # MCEEW
 
-MCEEW brings earthquake early warnings from Wolfx into Minecraft. Run it on a
+MCEEW brings earthquake and tsunami information from Wolfx into Minecraft. Run it on a
 standalone server or send alerts across a proxy network.
 
 ## Features
 
 - Receives JMA, CENC, Sichuan, Fujian, CWA, and Chongqing earthquake warnings
 - Announces earthquake reports from JMA and CENC and lets players look up the latest report
-- Filters automatic notifications by each feed's minimum predicted, observed or reference intensity
+- Announces JMA tsunami warnings, changes and observations, and new Nankai Trough or Hokkaido–Sanriku earthquake bulletins
+- Filters earthquake warnings and reports by each feed's minimum predicted, observed or reference intensity
 - Sends configurable chat messages, titles and, on supported platforms, sounds
 - Filters alerts by player permission and, on proxies, by backend server or group
 
@@ -47,8 +48,16 @@ minimum_intensity:
 
 An official JMA warning or an unknown intensity can open an event. Once it
 qualifies, later corrections, downgrades and cancellations can still reach
-players. The configuration guide covers all feed keys, intensity scales and
-special reports. [Minimum intensity settings](docs/CONFIGURATION.md#minimum-intensity)
+players. The configuration guide lists each supported feed and its intensity scale.
+[Minimum intensity settings](docs/CONFIGURATION.md#minimum-intensity)
+
+### JMA tsunami and special earthquake bulletins
+
+Both feeds are enabled by default. A verified tsunami warning or advisory already in force
+is announced when the server connects. Players can check the current verification status
+with `/eew info tsunami`. Use `/eew info special` for dated reports by product. Routine
+explanations use chat. Shaking thresholds apply independently to the earthquake feeds.
+[Bulletin settings and delivery](docs/CONFIGURATION.md#jma-tsunami-and-special-earthquake-information)
 
 ## Commands and permissions
 
@@ -58,7 +67,8 @@ special reports. [Minimum intensity settings](docs/CONFIGURATION.md#minimum-inte
 | --- | --- | --- |
 | `/eew` | Everyone | Shows the plugin version and command help |
 | `/eew info jma`, `/eew info cenc` | Everyone | Shows the latest cached report from that source |
-| `/eew test <source>` | Admins | Sends a test warning for `forecast`, `alert`, `sc`, `fj`, `cwa`, `cenc`, or `cq` |
+| `/eew info tsunami`, `/eew info special [product]` | Everyone | Shows tsunami status or the latest special earthquake reports. A product code opens its official text |
+| `/eew test <source>` | Admins | Sends a test warning for `forecast`, `alert`, `sc`, `fj`, `cwa`, `cenc`, `cq`, `tsunami`, or `special` |
 | `/eew reload` | Admins | Applies changes to `config.yml` |
 
 On standalone servers, test and reload require operator status. On a proxy,

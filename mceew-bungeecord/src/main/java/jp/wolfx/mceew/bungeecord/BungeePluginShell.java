@@ -2,6 +2,7 @@ package jp.wolfx.mceew.bungeecord;
 
 import java.util.Objects;
 import java.util.function.Consumer;
+import jp.wolfx.mceew.notification.NotificationSource;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -355,6 +356,12 @@ final class BungeePluginShell implements BungeeCommandService, AutoCloseable {
     public String latestJmaEarthquakeInformation() {
         BungeeMceewRuntime runtime = operationalRuntime;
         return runtime == null ? null : runtime.latestJmaEarthquakeInformation();
+    }
+
+    @Override
+    public String bulletinInformation(NotificationSource source, String product) {
+        BungeeMceewRuntime runtime = operationalRuntime;
+        return runtime == null ? null : runtime.bulletinInformation(source, product);
     }
 
     @Override

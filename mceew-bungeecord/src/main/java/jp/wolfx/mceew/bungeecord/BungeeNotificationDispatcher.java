@@ -33,9 +33,9 @@ final class BungeeNotificationDispatcher implements AutoCloseable {
         targetResolver = new BungeeTargetResolver(platform, config, logger);
     }
 
-    void dispatch(BungeeNotificationEvent event) {
+    boolean dispatch(BungeeNotificationEvent event) {
         Objects.requireNonNull(event, "event");
-        schedule(() -> deliverIfActive(event));
+        return schedule(() -> deliverIfActive(event));
     }
 
     boolean dispatchTest(BungeeNotificationEvent event, String warning) {

@@ -134,10 +134,18 @@ final class VelocityMceewRuntime implements AutoCloseable {
         configGeneration = new AtomicReference<>(new ConfigGeneration(
                 processingPolicy(config), config.notificationConfigOrNull(), initialOrchestrator));
         coreLogger = new VelocityJulLogger(Objects.requireNonNull(logger, "logger"));
+        messageProcessor.monitorTsunamiDeadlines(delayScheduler, result -> {
+            ConfigGeneration current = configGeneration.get();
+            if (current != null && current.notificationOrchestrator != null
+                    && current.processingPolicy.bulletinEnabled(NotificationSource.JMA_TSUNAMI)) {
+                current.notificationOrchestrator.accept(result);
+            }
+        });
         webSocketManager = new WebSocketConnectionManager(
                 connector,
                 delayScheduler,
                 this::processMessage,
+                messageProcessor::connectionChanged,
                 coreLogger.logger(),
                 RECONNECT_DELAY_SECONDS,
                 TimeUnit.SECONDS);
@@ -181,6 +189,17 @@ final class VelocityMceewRuntime implements AutoCloseable {
         if (previous != null) {
             previous.close();
         }
+        VelocityMessageProcessor.ProcessingResult result =
+                messageProcessor.configureTsunamiNotifications(replacement.processingPolicy);
+        if (!result.bulletins().isEmpty() && replacement.notificationOrchestrator != null) {
+            replacement.notificationOrchestrator.accept(result);
+        }
+    }
+
+    String bulletinInformation(NotificationSource source, String product) {
+        ConfigGeneration current = configGeneration.get();
+        if (current == null || current.notificationConfig == null) return INFORMATION_NOT_AVAILABLE;
+        return messageProcessor.bulletinInformation(source, current.notificationConfig.timeFormat(), product);
     }
 
     String latestJmaEarthquakeInformation() {
@@ -250,6 +269,7 @@ final class VelocityMceewRuntime implements AutoCloseable {
         } finally {
             try {
                 webSocketManager.stop();
+                messageProcessor.stopTsunamiDeadlines();
             } finally {
                 coreLogger.close();
             }
@@ -283,7 +303,8 @@ final class VelocityMceewRuntime implements AutoCloseable {
                 config.cwaEnabled(), config.cencEnabled(), config.chongqingEnabled(),
                 notificationConfig == null
                         ? "yyyy/MM/dd HH:mm:ss"
-                        : notificationConfig.timeFormat(), config.minimumIntensity());
+                        : notificationConfig.timeFormat(), config.minimumIntensity(),
+                config.tsunamiEnabled(), config.specialEnabled());
     }
 
     private static final class ConfigGeneration implements AutoCloseable {

@@ -161,13 +161,13 @@ class BungeeNotificationDispatcherTest {
 
         for (java.util.Map.Entry<NotificationSource, BungeeNotificationTestSupport.FakePlayer>
                 entry : players.entrySet()) {
-            assertEquals(8, entry.getValue().chats().size(), entry.getKey().name());
+            assertEquals(players.size() - 1, entry.getValue().chats().size(), entry.getKey().name());
             assertFalse(entry.getValue().chats().stream()
                     .anyMatch(message -> message.contains(entry.getKey().name())),
                     entry.getKey().name());
         }
         assertTrue(globallySuppressed.chats().isEmpty());
-        assertEquals(9, fixture.platform.consoleMessages().size());
+        assertEquals(players.size(), fixture.platform.consoleMessages().size());
     }
 
     @Test

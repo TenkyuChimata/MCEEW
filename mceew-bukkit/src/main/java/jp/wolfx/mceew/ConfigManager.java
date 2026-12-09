@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  * Prepares config.yml before Bukkit exposes it to the plugin runtime.
  */
 final class ConfigManager {
-    static final int CURRENT_CONFIG_VERSION = 10;
+    static final int CURRENT_CONFIG_VERSION = 11;
     private static final String CONFIG_NAME = "config.yml";
     private static final String LEGACY_SOUND_DEFAULT = "BLOCK_NOTE_BLOCK_PLING";
     private static final String CURRENT_SOUND_DEFAULT = "block.note_block.pling";
@@ -189,6 +189,7 @@ final class ConfigManager {
         migrations.put(7, this::migrate7To8);
         migrations.put(8, this::migrate8To9);
         migrations.put(9, this::migrate9To10);
+        migrations.put(10, config -> false); // New source keys are supplied by recursive default repair.
     }
 
     synchronized PrepareResult prepareConfig() throws ConfigPreparationException {

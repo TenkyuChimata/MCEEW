@@ -36,7 +36,7 @@ class BungeeConfigLoaderTest {
         assertEquals("yyyy-MM-dd HH:mm:ss", config.timeFormat());
         assertTrue(config.notificationDefaults().broadcast());
         assertTrue(config.notificationDefaults().title());
-        assertEquals(9, config.notificationSources().size());
+        assertEquals(11, config.notificationSources().size());
         assertEquals(BungeeConfigSnapshot.TargetMode.ALL, config.defaultTarget().mode());
         assertTrue(config.sourceTargets().isEmpty());
         assertTrue(config.groups().isEmpty());

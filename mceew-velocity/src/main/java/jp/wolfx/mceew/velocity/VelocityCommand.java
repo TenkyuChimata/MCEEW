@@ -4,6 +4,7 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import java.util.ArrayList;
 import java.util.List;
+import jp.wolfx.mceew.jma.JmaBulletin;
 import java.util.Locale;
 import java.util.Objects;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -16,9 +17,9 @@ final class VelocityCommand implements SimpleCommand {
             "§c[MCEEW] Operational runtime is unavailable.";
     private static final LegacyComponentSerializer LEGACY =
             LegacyComponentSerializer.legacySection();
-    private static final List<String> INFO_SOURCES = List.of("jma", "cenc");
+    private static final List<String> INFO_SOURCES = List.of("jma", "cenc", "tsunami", "special");
     private static final List<String> TEST_SOURCES = List.of(
-            "forecast", "alert", "sc", "fj", "cwa", "cenc", "cq");
+            "forecast", "alert", "sc", "fj", "cwa", "cenc", "cq", "tsunami", "special");
 
     private final MCEEWVelocity plugin;
     private final Logger logger;
@@ -71,11 +72,12 @@ final class VelocityCommand implements SimpleCommand {
     }
 
     private void executeInfo(CommandSource source, String[] arguments) {
-        if (arguments.length != 2) {
+        if (arguments.length != 2 && !(arguments.length == 3 && "special".equalsIgnoreCase(arguments[1]))) {
             send(source,
                     "§a[MCEEW] §3/eew info jma§a - Show Japan JMA earthquake information.");
             send(source,
                     "§a[MCEEW] §3/eew info cenc§a - Show China CENC earthquake information.");
+            send(source, "§a[MCEEW] §3/eew info tsunami|special§a - Show tsunami status or special reports (special [product]).");
             return;
         }
         String information;
@@ -83,6 +85,9 @@ final class VelocityCommand implements SimpleCommand {
             information = plugin.latestJmaEarthquakeInformation();
         } else if ("cenc".equalsIgnoreCase(arguments[1])) {
             information = plugin.latestCencEarthquakeInformation();
+        } else if (JmaBulletin.commandSource(arguments[1]) != null) {
+            information = plugin.bulletinInformation(JmaBulletin.commandSource(arguments[1]),
+                    arguments.length == 3 ? arguments[2] : "");
         } else {
             return;
         }
@@ -103,6 +108,7 @@ final class VelocityCommand implements SimpleCommand {
             send(source, "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.");
             send(source, "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.");
             send(source, "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.");
+            send(source, "§a[MCEEW] §3/eew test tsunami|special§a - Send a JMA bulletin test.");
             return;
         }
         String sourceKey = arguments[1].toLowerCase(Locale.ROOT);
@@ -149,6 +155,9 @@ final class VelocityCommand implements SimpleCommand {
         if (arguments.length == 1) {
             return firstLevelSuggestions(invocation.source(), arguments[0]);
         }
+        if (arguments.length == 3 && "info".equalsIgnoreCase(arguments[0]) && "special".equalsIgnoreCase(arguments[1])) {
+            return matching(JmaBulletin.SPECIAL_PRODUCTS, arguments[2]);
+        }
         if (arguments.length == 2 && "info".equalsIgnoreCase(arguments[0])) {
             return matching(INFO_SOURCES, arguments[1]);
         }
@@ -173,7 +182,7 @@ final class VelocityCommand implements SimpleCommand {
         String normalized = prefix.toLowerCase(Locale.ROOT);
         List<String> matches = new ArrayList<>();
         for (String candidate : candidates) {
-            if (candidate.startsWith(normalized)) {
+            if (candidate.toLowerCase(Locale.ROOT).startsWith(normalized)) {
                 matches.add(candidate);
             }
         }

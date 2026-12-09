@@ -130,7 +130,9 @@ final class BungeeConfigLoader {
                 optionalBoolean(sourceGates, "enable_cenceew", true,
                         "global.sources.enable_cenceew"),
                 optionalBoolean(sourceGates, "enable_cq", true,
-                        "global.sources.enable_cq"));
+                        "global.sources.enable_cq"),
+                optionalBoolean(sourceGates, "enable_jma_tsunami", true, "global.sources.enable_jma_tsunami"),
+                optionalBoolean(sourceGates, "enable_jma_special_eq", true, "global.sources.enable_jma_special_eq"));
 
         ParsedTargets targets = parseTargets(root);
         ParsedNotifications notifications = parseNotifications(root, bundled);

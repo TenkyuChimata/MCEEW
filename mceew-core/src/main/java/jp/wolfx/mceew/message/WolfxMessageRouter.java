@@ -19,7 +19,9 @@ public final class WolfxMessageRouter {
         CHONGQING_EEW,
         CENC_EARTHQUAKE_LIST,
         HEARTBEAT,
-        UNKNOWN
+        UNKNOWN,
+        JMA_TSUNAMI,
+        JMA_SPECIAL_EQ
     }
 
     public static final class RoutedMessage {
@@ -91,6 +93,10 @@ public final class WolfxMessageRouter {
                 return MessageType.CHONGQING_EEW;
             case "cenc_eqlist":
                 return MessageType.CENC_EARTHQUAKE_LIST;
+            case "jma_tsunami":
+                return MessageType.JMA_TSUNAMI;
+            case "jma_special_eq":
+                return MessageType.JMA_SPECIAL_EQ;
             case "heartbeat":
                 return MessageType.HEARTBEAT;
             default:

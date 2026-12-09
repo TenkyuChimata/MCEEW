@@ -1,0 +1,26 @@
+{
+  "reports": [
+    {
+      "product": "VYSE50",
+      "id": "fixture-vyse50-20240808",
+      "time": "2024-08-08T10:15:00Z",
+      "status": "issued",
+      "title": "南海トラフ地震臨時情報（巨大地震注意）",
+      "label": "巨大地震注意"
+    },
+    {
+      "product": "VYSE51",
+      "id": "fixture-vyse51-20240809",
+      "time": "2024-08-09T06:30:00Z",
+      "status": "issued",
+      "title": "南海トラフ地震関連解説情報（第１号）"
+    },
+    {
+      "product": "VYSE60",
+      "id": "fixture-vyse60-20251209",
+      "time": "2025-12-08T17:00:00Z",
+      "status": "issued",
+      "title": "北海道・三陸沖後発地震注意情報"
+    }
+  ]
+}

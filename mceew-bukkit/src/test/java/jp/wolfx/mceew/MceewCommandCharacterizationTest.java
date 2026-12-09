@@ -32,6 +32,49 @@ class MceewCommandCharacterizationTest {
     Path temporaryDirectory;
 
     @Test
+    void jmaBulletinsUseIndependentGatesAndRetainReadOnlyHistoryAcrossReload() {
+        MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
+        harness.configuration.set("minimum_intensity.jma_eew", "7");
+        harness.configuration.set("enable_jp", false);
+        harness.configuration.set("Action.Tsunami.alert", false);
+        harness.reloadRuntimeConfiguration();
+        JsonObject warning = jp.wolfx.mceew.testing.WolfxFixtures.recordedReport("jma_tsunami/warning", "jma_tsunami");
+        warning.addProperty("validUntil", java.time.Instant.now().plusSeconds(120).toString());
+        harness.route(warning.toString());
+        assertTrue(harness.player.chat.get(0).contains("津波警報　発表中"));
+        assertTrue(harness.player.chat.get(0).contains("予想される高さ"));
+        assertEquals(1, harness.player.titles.size());
+        assertTrue(harness.player.sounds.isEmpty());
+        harness.clearOutput();
+        List<String> replies = new ArrayList<>();
+        CommandSender reader = MceewCharacterizationSupport.sender(false, replies);
+        CommandSender admin = MceewCharacterizationSupport.sender(true, replies);
+        harness.route(jp.wolfx.mceew.testing.WolfxFixtures.recordedReport("jma_special_eq", "jma_special_eq").toString());
+        assertTrue(command(harness, reader, "info", "special", "VYSE52"));
+        assertTrue(replies.get(0).contains("定例解説"));
+        assertTrue(harness.player.chat.isEmpty());
+        assertFalse(command(harness, reader, "test", "special"));
+        harness.configuration.set("enable_jma_tsunami", false);
+        harness.configuration.set("Message.SpecialEarthquake.subtitle", "%product% %label%");
+        assertTrue(command(harness, admin, "reload"));
+        warning.getAsJsonObject("report").addProperty("status", "corrected");
+        harness.route(warning.toString());
+        assertTrue(harness.console.isEmpty());
+        assertTrue(command(harness, reader, "info", "tsunami"));
+        assertTrue(replies.get(replies.size() - 1).contains("津波警報"));
+        harness.player.permissions.put("mceew.notify.jma.special", false);
+        assertTrue(command(harness, admin, "test", "special"));
+        assertTrue(harness.player.chat.isEmpty());
+        harness.player.permissions.put("mceew.notify.jma.special", true);
+        assertTrue(command(harness, admin, "test", "special"));
+        assertTrue(harness.player.chat.get(0).contains("【テスト】"));
+        assertTrue(harness.player.titles.get(0).subtitle.contains("VYSE50 巨大地震注意"));
+        assertEquals(1, harness.player.sounds.size());
+        assertTrue(command(harness, reader, "info", "special"));
+        assertFalse(replies.get(replies.size() - 1).contains("巨大地震注意"));
+    }
+
+    @Test
     void rootInfoAndUnknownCommandsPreserveReturnValuesAndExactReplies() {
         MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
         List<String> messages = new ArrayList<>();
@@ -49,7 +92,8 @@ class MceewCommandCharacterizationTest {
         assertTrue(command(harness, sender, "info"));
         assertEquals(List.of(
                 "§a[MCEEW] §3/eew info jma§a - Show Japan JMA earthquake information.",
-                "§a[MCEEW] §3/eew info cenc§a - Show China CENC earthquake information."),
+                "§a[MCEEW] §3/eew info cenc§a - Show China CENC earthquake information.",
+                "§a[MCEEW] §3/eew info tsunami|special§a - Show tsunami status or special reports (special [product])."),
                 messages);
 
         messages.clear();
@@ -157,7 +201,8 @@ class MceewCommandCharacterizationTest {
                 "§a[MCEEW] §3/eew test fj§a - Send Taiwan/Fujian EEW test.",
                 "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.",
                 "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.",
-                "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test."), messages);
+                "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.",
+                "§a[MCEEW] §3/eew test tsunami|special§a - Send a JMA bulletin test."), messages);
 
         messages.clear();
         assertFalse(command(harness, operator, "test", "unknown"));

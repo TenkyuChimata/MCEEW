@@ -12,6 +12,8 @@ class VelocityNotificationSourcesTest {
     void stableConfigKeysMapToCoreSourcesAndPermissionNodes() {
         Map<String, String> expected = new LinkedHashMap<>();
         expected.put("jma_alert", "mceew.notify.jma.alert");
+        expected.put("jma_tsunami", "mceew.notify.jma.tsunami");
+        expected.put("jma_special_eq", "mceew.notify.jma.special");
         expected.put("jma_forecast", "mceew.notify.jma.forecast");
         expected.put("sichuan", "mceew.notify.sc");
         expected.put("fujian", "mceew.notify.fj");

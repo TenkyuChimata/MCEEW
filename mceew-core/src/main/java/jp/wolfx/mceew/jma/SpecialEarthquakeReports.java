@@ -1,0 +1,160 @@
+package jp.wolfx.mceew.jma;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import jp.wolfx.mceew.notification.NotificationSource;
+
+import static jp.wolfx.mceew.jma.JmaReport.text;
+
+/** Wolfx supplies one latest report per product. There is no nationwide "active" state. */
+final class SpecialEarthquakeReports {
+    private static final Duration MAX_CATCH_UP_AGE = Duration.ofDays(1);
+    private static final Map<String, String> PRODUCTS = Map.of(
+            "VYSE50", "南海トラフ地震臨時情報", "VYSE51", "南海トラフ地震臨時情報に関する解説情報",
+            "VYSE52", "南海トラフ地震関連解説情報", "VYSE60", "北海道・三陸沖後発地震注意情報");
+    private static final Map<String, String> CATEGORY = Map.of(
+            "111", "調査中", "112", "調査中", "113", "調査中", "120", "巨大地震警戒", "130", "巨大地震注意",
+            "190", "調査終了", "200", "定例解説", "210", "臨時解説", "219", "臨時解説");
+    private final Map<String, Entry> latest = new HashMap<>();
+    private Instant connectedAt;
+    private Instant lastSyncedConnectionStart;
+    private Instant lastSnapshotAt;
+    private Instant disconnectedAt;
+    private long session;
+
+    synchronized void connectionChanged(boolean open, Instant now) {
+        connectedAt = open ? now : null;
+        if (!open && lastSnapshotAt != null && disconnectedAt == null) disconnectedAt = now;
+        session++;
+    }
+
+    synchronized List<JmaBulletin> accept(JsonObject data, boolean enabled, String format, Instant receivedAt) {
+        if (connectedAt == null || !data.has("reports") || !data.get("reports").isJsonArray()) return List.of();
+        List<JmaBulletin> changes = new ArrayList<>();
+        long receivedIn = session;
+        for (JsonObject item : JmaReport.objects(data, "reports")) {
+            JmaReport report = JmaReport.read(item);
+            if (report == null || !PRODUCTS.containsKey(report.product)) continue;
+            Entry old = latest.get(report.product);
+            if (old != null && report.sameRevision(old.report)) {
+                latest.put(report.product, new Entry(report, appendix(data, item)));
+                continue;
+            }
+            if (!report.newerThan(old == null ? null : old.report)) continue;
+            Entry entry = new Entry(report, appendix(data, item));
+            latest.put(report.product, entry);
+            if (enabled && shouldNotify(report, old, receivedAt)) {
+                changes.add(entry.bulletin(format, () -> isLatest(report, receivedIn)));
+            }
+        }
+        lastSyncedConnectionStart = connectedAt;
+        lastSnapshotAt = receivedAt;
+        disconnectedAt = null;
+        return changes;
+    }
+
+    private boolean shouldNotify(JmaReport report, Entry previous, Instant receivedAt) {
+        if (lastSnapshotAt == null) return false; // First snapshot of this runtime.
+        Instant publication = report.issuedAt == null ? report.time : report.issuedAt;
+        if (disconnectedAt == null) return publication != null && !publication.isBefore(connectedAt);
+
+        // The resumed snapshot also covers the gap before this socket opened.
+        Instant oldest = receivedAt.minus(MAX_CATCH_UP_AGE);
+        if (publication != null && publication.isAfter(receivedAt)) return false;
+        // An unseen product predating the last confirmed snapshot is historical backfill.
+        Instant monitoredFrom = previous == null ? lastSnapshotAt : lastSyncedConnectionStart;
+        if (publication != null && !publication.isBefore(monitoredFrom) && !publication.isBefore(oldest)) return true;
+
+        // A correction or withdrawal may retain the original times. Only a known report's
+        // advancing status across a short outage then gives evidence of a recent revision.
+        if (previous == null || disconnectedAt.isBefore(oldest)) return false;
+        JmaReport old = previous.report;
+        boolean sameIssue = report.time == null ? report.id.equals(old.id) : report.time.equals(old.time);
+        return sameIssue && !"issued".equals(report.status) && !report.status.equals(old.status)
+                && (report.issuedAt == null || report.issuedAt.equals(old.issuedAt));
+    }
+
+    private synchronized boolean isLatest(JmaReport report, long receivedIn) {
+        return receivedIn == session && report.sameRevision(latest.get(report.product).report);
+    }
+
+    private static String appendix(JsonObject root, JsonObject report) {
+        JsonElement index = report.get("appendix");
+        JsonElement values = root.get("appendices");
+        if (index == null || !index.isJsonPrimitive() || !index.getAsJsonPrimitive().isNumber()
+                || values == null || !values.isJsonArray()) return "";
+        try {
+            int i = index.getAsBigDecimal().intValueExact();
+            if (i >= 0 && i < values.getAsJsonArray().size()) {
+                JsonElement value = values.getAsJsonArray().get(i);
+                if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) return value.getAsString();
+            }
+        } catch (ArithmeticException invalidIndex) {
+            // Optional reference to an appendix. The official report itself is still usable.
+        }
+        return "";
+    }
+
+    String information(String format, String product) {
+        if (!product.isEmpty()) {
+            String key = product.toUpperCase(Locale.ROOT);
+            if (!PRODUCTS.containsKey(key)) return "電文種別：" + String.join(" / ", JmaBulletin.SPECIAL_PRODUCTS);
+            Entry entry = latest.get(key);
+            if (entry == null) return PRODUCTS.get(key) + "の発表履歴は未取得です。";
+            return entry.bulletin(format, () -> true).render("気象庁 発表履歴　%headline%　%action%"
+                    + "{?\n発表 %report_time% JST}\n%product%　電文ID %report_id%"
+                    + "{?\n補足 %notice%}{?\n%text%}{?\n次回 %next%}{?\n参考解説 %appendix%}");
+        }
+        if (latest.isEmpty()) return "気象庁 特別地震情報：種別別の発表履歴は未取得です。";
+        StringBuilder result = new StringBuilder("気象庁 特別地震情報　受信した種別別の最新発表（履歴）");
+        latest.values().stream().sorted((a, b) -> {
+            int cmp = Comparator.nullsLast(Comparator.<Instant>reverseOrder())
+                    .compare(a.report.time, b.report.time);
+            return cmp != 0 ? cmp : a.report.product.compareTo(b.report.product);
+        }).forEach(entry -> result.append("\n").append(entry.bulletin(format, () -> true)
+                .render("%headline%　%action%{?　%report_time% JST}")));
+        return result.toString();
+    }
+
+    private static final class Entry {
+        final JmaReport report;
+        final String appendix;
+
+        Entry(JmaReport report, String appendix) {
+            this.report = report;
+            this.appendix = appendix;
+        }
+
+        JmaBulletin bulletin(String format, BooleanSupplier current) {
+            String title = text(report.data, "title");
+            if (title.isEmpty()) title = PRODUCTS.get(report.product);
+            String label = text(report.data, "label");
+            if (label.isEmpty() && !"VYSE60".equals(report.product)) label = CATEGORY.getOrDefault(text(report.data, "code"), "");
+            if (!label.isEmpty() && !title.contains(label)) title += "（" + label + "）";
+            boolean nankai = "VYSE50".equals(report.product);
+            String category = label.isEmpty() ? title : label;
+            boolean warning = nankai && category.contains("巨大地震警戒");
+            boolean attention = (nankai && category.contains("巨大地震注意")) || "VYSE60".equals(report.product);
+            boolean cancelled = "cancelled".equals(report.status);
+            boolean routine = category.contains("定例解説") || category.contains("調査終了");
+            String color = cancelled || routine ? "§7" : warning ? "§c" : attention ? "§6" : nankai ? "§e" : "§b";
+            JmaBulletin.Builder notice = new JmaBulletin.Builder(NotificationSource.JMA_SPECIAL_EQ,
+                    title, report.action(), color);
+            notice.current = current;
+            report.identify(notice, format);
+            for (String key : List.of("kind", "code", "label", "text", "notice", "next")) {
+                notice.put(key, text(report.data, key));
+            }
+            return notice.put("label", label).put("appendix", appendix).build(!cancelled && (warning || attention));
+        }
+    }
+}

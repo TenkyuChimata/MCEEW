@@ -110,7 +110,10 @@ class WebSocketConnectionManagerTest {
         assertEquals(List.of(WebSocketConnectionManager.JMA_QUERY), socket.textMessages);
 
         scheduler.advanceBy(1);
-        assertEquals(WebSocketConnectionManager.BOOTSTRAP_QUERIES, socket.textMessages);
+        assertEquals(List.of("query_jmaeqlist", "query_cenceqlist"), socket.textMessages);
+        scheduler.advanceBy(2 * WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
+        assertEquals(List.of("query_jmaeqlist", "query_cenceqlist", "query_jmatsunami", "query_jmaspecialeq"),
+                socket.textMessages);
         assertEquals(1, socket.maxPendingTextSends);
     }
 
@@ -164,7 +167,7 @@ class WebSocketConnectionManagerTest {
         Attempt replacement = connector.attempts.get(1);
         assertEquals(List.of(WebSocketConnectionManager.JMA_QUERY), replacement.socket.textMessages);
 
-        scheduler.advanceBy(WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
+        scheduler.advanceBy(3 * WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
         assertEquals(WebSocketConnectionManager.BOOTSTRAP_QUERIES,
                 replacement.socket.textMessages);
         assertEquals(List.of(WebSocketConnectionManager.JMA_QUERY), old.socket.textMessages);
@@ -202,7 +205,7 @@ class WebSocketConnectionManagerTest {
         Attempt replacement = connector.attempts.get(1);
         assertEquals(List.of(WebSocketConnectionManager.JMA_QUERY), replacement.socket.textMessages);
 
-        scheduler.advanceBy(WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
+        scheduler.advanceBy(3 * WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
         assertEquals(WebSocketConnectionManager.BOOTSTRAP_QUERIES,
                 replacement.socket.textMessages);
     }
@@ -407,7 +410,7 @@ class WebSocketConnectionManagerTest {
         Attempt old = connector.attempts.get(0);
         manager.restart();
         old.listener.onOpen(old.socket);
-        scheduler.advanceBy(WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
+        scheduler.advanceBy(3 * WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
 
         assertEquals(List.of(WebSocketConnectionManager.JMA_QUERY), old.socket.textMessages);
         assertEquals(WebSocketConnectionManager.BOOTSTRAP_QUERIES,
@@ -424,7 +427,7 @@ class WebSocketConnectionManagerTest {
 
         Attempt attempt = connector.attempts.get(0);
         attempt.listener.onOpen(attempt.socket);
-        scheduler.advanceBy(WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
+        scheduler.advanceBy(3 * WebSocketConnectionManager.BOOTSTRAP_QUERY_INTERVAL_MILLIS);
 
         assertEquals(WebSocketConnectionManager.BOOTSTRAP_QUERIES, attempt.socket.textMessages);
         assertEquals(1, attempt.socket.textMessages.stream()

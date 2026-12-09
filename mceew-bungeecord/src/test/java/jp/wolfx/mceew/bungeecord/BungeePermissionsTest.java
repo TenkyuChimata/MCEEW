@@ -15,6 +15,8 @@ class BungeePermissionsTest {
     void suppressionContractMapsEverySourceExactly() {
         Map<NotificationSource, String> expected = new EnumMap<>(NotificationSource.class);
         expected.put(NotificationSource.JMA_ALERT, "mceew.suppress.jma.alert");
+        expected.put(NotificationSource.JMA_TSUNAMI, "mceew.suppress.jma.tsunami");
+        expected.put(NotificationSource.JMA_SPECIAL_EQ, "mceew.suppress.jma.special");
         expected.put(NotificationSource.JMA_FORECAST, "mceew.suppress.jma.forecast");
         expected.put(NotificationSource.SICHUAN_EEW, "mceew.suppress.sc");
         expected.put(NotificationSource.FUJIAN_EEW, "mceew.suppress.fj");

@@ -156,6 +156,8 @@ final class VelocityConfigLoader {
                 cwaEnabled,
                 cencEnabled,
                 chongqingEnabled,
+                optionalBoolean(sources, "enable_jma_tsunami", true, "global.sources.enable_jma_tsunami"),
+                optionalBoolean(sources, "enable_jma_special_eq", true, "global.sources.enable_jma_special_eq"),
                 notificationConfig, minimumIntensity);
     }
 

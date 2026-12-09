@@ -30,6 +30,10 @@ global:
     # Process Japan JMA realtime EEW messages
     enable_jp: true
 
+    # Automatic JMA tsunami and special earthquake notices. Cache lookups stay available.
+    enable_jma_tsunami: true
+    enable_jma_special_eq: true
+
     # Process Sichuan realtime EEW messages
     enable_sc: true
 
@@ -73,6 +77,28 @@ notifications:
     # Play alert sound
     alert: true
   sources:
+    jma_tsunami:
+      message: "%status_color%%source_label% %headline%{?　%action%}\
+        {?\n&f%areas%}{?\n&f変更 %changes%}\
+        {?\n&f予想される高さ %forecast_height%}{?\n&f第１波 %first_wave%}\
+        {?\n&f観測 %observed%}{?\n&f沿岸推定 %estimated%}\
+        {?\n&7%time_label% %report_time% JST}"
+      title: "%status_color%%headline%{?　%action%}"
+      subtitle: "{?&f%primary_areas%}"
+      sound:
+        key: block.note_block.pling
+        volume: 1.0
+        pitch: 1.0
+
+    jma_special_eq:
+      message: "%status_color%気象庁 %headline%{?　%action%}{?\n&7発表 %report_time% JST}"
+      title: "%status_color%%headline%{?　%action%}"
+      subtitle: "{?&f%report_time% JST}"
+      sound:
+        key: block.note_block.pling
+        volume: 1.0
+        pitch: 1.0
+
     # Japan JMA EEW alert report
     jma_alert:
       # Set the chat message format

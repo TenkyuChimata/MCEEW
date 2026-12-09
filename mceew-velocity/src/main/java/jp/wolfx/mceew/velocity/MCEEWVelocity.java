@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.velocity.generated.VelocityBuildInfo;
 import org.bstats.velocity.Metrics;
 import org.slf4j.Logger;
@@ -421,6 +422,14 @@ public final class MCEEWVelocity {
         if (notify) {
             completion.accept(outcome);
         }
+    }
+
+    String bulletinInformation(NotificationSource source, String product) {
+        VelocityMceewRuntime runtime;
+        synchronized (lifecycleLock) {
+            runtime = operationalRuntime;
+        }
+        return runtime == null ? null : runtime.bulletinInformation(source, product);
     }
 
     String latestJmaEarthquakeInformation() {

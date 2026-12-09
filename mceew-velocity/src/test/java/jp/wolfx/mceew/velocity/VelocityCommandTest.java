@@ -66,7 +66,8 @@ class VelocityCommandTest {
         harness.command.execute(TestVelocityApi.invocation(source, "eew", "INFO"));
         assertEquals(List.of(
                 "§a[MCEEW] §3/eew info jma§a - Show Japan JMA earthquake information.",
-                "§a[MCEEW] §3/eew info cenc§a - Show China CENC earthquake information."),
+                "§a[MCEEW] §3/eew info cenc§a - Show China CENC earthquake information.",
+                "§a[MCEEW] §3/eew info tsunami|special§a - Show tsunami status or special reports (special [product])."),
                 legacy(replies));
 
         replies.clear();
@@ -83,7 +84,8 @@ class VelocityCommandTest {
                 "§a[MCEEW] §3/eew test fj§a - Send Taiwan/Fujian EEW test.",
                 "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.",
                 "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.",
-                "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test."),
+                "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.",
+                "§a[MCEEW] §3/eew test tsunami|special§a - Send a JMA bulletin test."),
                 legacy(replies));
     }
 
@@ -92,7 +94,7 @@ class VelocityCommandTest {
         CommandHarness harness = commandHarness("info", eqlistDisabledConfig());
         List<Component> replies = new ArrayList<>();
         CommandSource source = TestVelocityApi.commandSource(Set.of(), replies);
-        harness.environment.scheduler().runAll();
+        for (int i = 0; i < 3; i++) harness.environment.scheduler().runAll();
         List<String> bootstrapMessages = List.copyOf(
                 harness.connector.attempt(0).socket().textMessages());
 
@@ -136,7 +138,7 @@ class VelocityCommandTest {
         List<Component> replies = new ArrayList<>();
         CommandSource administrator = TestVelocityApi.commandSource(
                 Set.of(VelocityCommand.ADMIN_PERMISSION), replies);
-        harness.environment.scheduler().runAll();
+        for (int i = 0; i < 3; i++) harness.environment.scheduler().runAll();
         List<String> bootstrapMessages = List.copyOf(
                 harness.connector.attempt(0).socket().textMessages());
 
@@ -235,9 +237,9 @@ class VelocityCommandTest {
                 TestVelocityApi.invocation(administrator, "eew")));
         assertEquals(List.of("reload"), harness.command.suggest(
                 TestVelocityApi.invocation(administrator, "eew", "r")));
-        assertEquals(List.of("jma", "cenc"), harness.command.suggest(
+        assertEquals(List.of("jma", "cenc", "tsunami", "special"), harness.command.suggest(
                 TestVelocityApi.invocation(administrator, "eew", "info", "")));
-        assertEquals(List.of("forecast", "alert", "sc", "fj", "cwa", "cenc", "cq"),
+        assertEquals(List.of("forecast", "alert", "sc", "fj", "cwa", "cenc", "cq", "tsunami", "special"),
                 harness.command.suggest(
                         TestVelocityApi.invocation(administrator, "eew", "test", "")));
         assertEquals(List.of("cwa", "cenc", "cq"), harness.command.suggest(

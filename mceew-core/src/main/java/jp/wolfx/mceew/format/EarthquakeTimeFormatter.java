@@ -22,6 +22,8 @@ public final class EarthquakeTimeFormatter {
 
     public static ZoneId sourceZone(NotificationSource source) {
         switch (source) {
+            case JMA_TSUNAMI:
+            case JMA_SPECIAL_EQ:
             case JMA_ALERT:
             case JMA_FORECAST:
             case JMA_EARTHQUAKE_LIST:

@@ -5,6 +5,8 @@ import jp.wolfx.mceew.message.MinimumIntensity;
 final class VelocityConfigSnapshot {
     private final int platformConfigVersion;
     private final boolean runtimeEnabled;
+    private final boolean tsunamiEnabled;
+    private final boolean specialEnabled;
     private final boolean jmaEnabled;
     private final boolean sichuanEnabled;
     private final boolean fujianEnabled;
@@ -25,7 +27,7 @@ final class VelocityConfigSnapshot {
             boolean chongqingEnabled
     ) {
         this(platformConfigVersion, runtimeEnabled, jmaEnabled, sichuanEnabled,
-                fujianEnabled, cwaEnabled, cencEnabled, chongqingEnabled, null, MinimumIntensity.NONE);
+                fujianEnabled, cwaEnabled, cencEnabled, chongqingEnabled, true, true, null, MinimumIntensity.NONE);
     }
 
     VelocityConfigSnapshot(
@@ -37,11 +39,15 @@ final class VelocityConfigSnapshot {
             boolean cwaEnabled,
             boolean cencEnabled,
             boolean chongqingEnabled,
+            boolean tsunamiEnabled,
+            boolean specialEnabled,
             VelocityNotificationConfig notificationConfig,
             MinimumIntensity minimumIntensity
     ) {
         this.platformConfigVersion = platformConfigVersion;
         this.runtimeEnabled = runtimeEnabled;
+        this.tsunamiEnabled = tsunamiEnabled;
+        this.specialEnabled = specialEnabled;
         this.jmaEnabled = jmaEnabled;
         this.sichuanEnabled = sichuanEnabled;
         this.fujianEnabled = fujianEnabled;
@@ -59,6 +65,9 @@ final class VelocityConfigSnapshot {
     boolean runtimeEnabled() {
         return runtimeEnabled;
     }
+
+    boolean tsunamiEnabled() { return tsunamiEnabled; }
+    boolean specialEnabled() { return specialEnabled; }
 
     boolean jmaEnabled() {
         return jmaEnabled;

@@ -1,16 +1,22 @@
 package jp.wolfx.mceew;
 
 import com.google.gson.JsonObject;
+import java.time.Clock;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
+import jp.wolfx.mceew.jma.JmaBulletin;
+import jp.wolfx.mceew.jma.JmaBulletinTracker;
 import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.message.RealtimeReportTracker;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.message.WolfxFields;
 import jp.wolfx.mceew.message.WolfxMessageRouter;
 import jp.wolfx.mceew.notification.NotificationSource;
+import jp.wolfx.mceew.websocket.WebSocketConnectionManager.DelayScheduler;
 
 /** Shared per-runtime source gates, sequence tracking and earthquake list state. */
 public class WolfxMessageProcessor {
@@ -27,6 +33,8 @@ public class WolfxMessageProcessor {
         private final boolean cwaEnabled;
         private final boolean cencEnabled;
         private final boolean chongqingEnabled;
+        private final boolean tsunamiEnabled;
+        private final boolean specialEnabled;
         private final String outputTimeFormat;
         private final MinimumIntensity minimumIntensity;
 
@@ -48,6 +56,17 @@ public class WolfxMessageProcessor {
                 boolean cwaEnabled, boolean cencEnabled, boolean chongqingEnabled,
                 String outputTimeFormat, MinimumIntensity minimumIntensity
         ) {
+            this(jmaEnabled, sichuanEnabled, fujianEnabled, cwaEnabled, cencEnabled, chongqingEnabled,
+                    outputTimeFormat, minimumIntensity, true, true);
+        }
+
+        public ProcessingPolicy(
+                boolean jmaEnabled, boolean sichuanEnabled, boolean fujianEnabled,
+                boolean cwaEnabled, boolean cencEnabled, boolean chongqingEnabled,
+                String outputTimeFormat, MinimumIntensity minimumIntensity, boolean tsunamiEnabled, boolean specialEnabled
+        ) {
+            this.tsunamiEnabled = tsunamiEnabled;
+            this.specialEnabled = specialEnabled;
             this.jmaEnabled = jmaEnabled;
             this.sichuanEnabled = sichuanEnabled;
             this.fujianEnabled = fujianEnabled;
@@ -57,6 +76,10 @@ public class WolfxMessageProcessor {
             this.outputTimeFormat = Objects.requireNonNull(
                     outputTimeFormat, "outputTimeFormat");
             this.minimumIntensity = Objects.requireNonNull(minimumIntensity, "minimumIntensity");
+        }
+        public boolean bulletinEnabled(NotificationSource source) {
+            return source == NotificationSource.JMA_TSUNAMI && tsunamiEnabled
+                    || source == NotificationSource.JMA_SPECIAL_EQ && specialEnabled;
         }
     }
 
@@ -69,7 +92,8 @@ public class WolfxMessageProcessor {
         CACHE_CHANGED,
         /** Accepted and tracked EEW or changed list head that is ineligible for automatic delivery. */
         BELOW_MINIMUM,
-        IGNORED
+        IGNORED,
+        JMA_BULLETINS
     }
 
     public static final class ProcessingResult {
@@ -77,21 +101,28 @@ public class WolfxMessageProcessor {
         private final Outcome outcome;
         private final RealtimeEewEvent realtimeEvent;
         private final EarthquakeListPresentation earthquakeList;
+        private final List<JmaBulletin> bulletins;
 
         private ProcessingResult(
                 WolfxMessageRouter.MessageType messageType,
                 Outcome outcome,
                 RealtimeEewEvent realtimeEvent,
-                EarthquakeListPresentation earthquakeList
+                EarthquakeListPresentation earthquakeList,
+                List<JmaBulletin> bulletins
         ) {
             this.messageType = messageType;
             this.outcome = outcome;
             this.realtimeEvent = realtimeEvent;
             this.earthquakeList = earthquakeList;
+            this.bulletins = List.copyOf(bulletins);
         }
 
         public WolfxMessageRouter.MessageType messageType() {
             return messageType;
+        }
+
+        public List<JmaBulletin> bulletins() {
+            return bulletins;
         }
 
         public Outcome outcome() {
@@ -135,6 +166,7 @@ public class WolfxMessageProcessor {
     private final WolfxMessageRouter router = new WolfxMessageRouter();
     private final EarthquakeInfoCache earthquakeInfoCache;
     private final RealtimeReportTracker reports = new RealtimeReportTracker();
+    private final JmaBulletinTracker bulletins = new JmaBulletinTracker(Clock.systemUTC());
     private final ProcessingPolicy defaultPolicy;
     private final FreshnessEvaluator freshnessEvaluator;
 
@@ -165,12 +197,42 @@ public class WolfxMessageProcessor {
                 return cacheJma(routed.getPayload(), policy);
             case CENC_EARTHQUAKE_LIST:
                 return cacheCenc(routed.getPayload(), policy);
+            case JMA_TSUNAMI:
+                return bulletinResult(type, bulletins.tsunami(routed.getPayload(), policy.tsunamiEnabled, policy.outputTimeFormat));
+            case JMA_SPECIAL_EQ:
+                return bulletinResult(type, bulletins.special(routed.getPayload(), policy.specialEnabled, policy.outputTimeFormat));
             case HEARTBEAT:
             case UNKNOWN:
                 return result(type, Outcome.IGNORED, null, null);
             default:
                 throw new IllegalStateException("Unhandled Wolfx message type: " + type);
         }
+    }
+
+    private static ProcessingResult bulletinResult(WolfxMessageRouter.MessageType type, List<JmaBulletin> notices) {
+        return new ProcessingResult(type, notices.isEmpty() ? Outcome.IGNORED : Outcome.JMA_BULLETINS, null, null, notices);
+    }
+
+    public void connectionChanged(boolean open) {
+        bulletins.connectionChanged(open);
+    }
+
+    public void monitorTsunamiDeadlines(DelayScheduler scheduler, Consumer<ProcessingResult> delivery) {
+        bulletins.monitorDeadlines(scheduler, notice -> delivery.accept(
+                bulletinResult(WolfxMessageRouter.MessageType.JMA_TSUNAMI, List.of(notice))));
+    }
+
+    public ProcessingResult configureTsunamiNotifications(ProcessingPolicy policy) {
+        return bulletinResult(WolfxMessageRouter.MessageType.JMA_TSUNAMI,
+                bulletins.configure(policy.tsunamiEnabled, policy.outputTimeFormat));
+    }
+
+    public void stopTsunamiDeadlines() {
+        bulletins.stopMonitoring();
+    }
+
+    public String bulletinInformation(NotificationSource source, String timeFormat, String product) {
+        return bulletins.information(source, timeFormat, product);
     }
 
     public boolean hasJmaCacheValue() {
@@ -308,7 +370,7 @@ public class WolfxMessageProcessor {
             RealtimeEewEvent event,
             EarthquakeListPresentation presentation
     ) {
-        return new ProcessingResult(type, outcome, event, presentation);
+        return new ProcessingResult(type, outcome, event, presentation, List.of());
     }
 
     private static EarthquakeListPresentation jmaPresentation(

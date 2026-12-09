@@ -63,6 +63,19 @@ final class BukkitNotificationDispatcher {
             Supplier<NotificationIntent> intentSupplier
     ) {
         deliverConsole(intentSupplier.get());
+        deliverPlayers(source, intentSupplier);
+    }
+
+    void deliverBulletin(NotificationSource source, Supplier<NotificationIntent> intentSupplier) {
+        // Recheck a tsunami lease when the scheduled task actually reaches the console/player.
+        platformScheduler.runGlobal(() -> {
+            NotificationIntent intent = intentSupplier.get();
+            if (intent.isConsoleDelivery()) consoleSender.accept(intent.getChat().render());
+        });
+        deliverPlayers(source, intentSupplier);
+    }
+
+    private void deliverPlayers(NotificationSource source, Supplier<NotificationIntent> intentSupplier) {
         platformScheduler.forEachPlayer(player -> {
             if (canReceive(player, source.getPermissionNode())) {
                 NotificationIntent intent = intentSupplier.get();

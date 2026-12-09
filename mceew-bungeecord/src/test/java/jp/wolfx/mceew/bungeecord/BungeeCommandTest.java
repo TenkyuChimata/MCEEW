@@ -142,7 +142,7 @@ class BungeeCommandTest {
         assertEquals(List.of("info"), list(command.onTabComplete(publicSender, new String[]{""})));
         assertEquals(List.of("info", "test", "reload"),
                 list(command.onTabComplete(admin, new String[]{""})));
-        assertEquals(List.of("jma", "cenc"),
+        assertEquals(List.of("jma", "cenc", "tsunami", "special"),
                 list(command.onTabComplete(publicSender, new String[]{"info", ""})));
         assertEquals(List.of("forecast", "fj"),
                 list(command.onTabComplete(admin, new String[]{"test", "f"})));
@@ -341,6 +341,11 @@ class BungeeCommandTest {
                 throw new IllegalStateException("service unavailable");
             }
             return jma;
+        }
+
+        @Override
+        public String bulletinInformation(jp.wolfx.mceew.notification.NotificationSource source, String product) {
+            return source.name();
         }
 
         @Override

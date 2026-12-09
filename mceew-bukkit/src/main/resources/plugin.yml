@@ -18,6 +18,12 @@ permissions:
   mceew.notify.jma.forecast:
     description: "Receive JMA EEW forecasts"
     default: true
+  mceew.notify.jma.tsunami:
+    description: "Receive JMA tsunami information"
+    default: true
+  mceew.notify.jma.special:
+    description: "Receive JMA special earthquake information"
+    default: true
   mceew.notify.jma.eqlist:
     description: "Receive JMA earthquake information notifications"
     default: true

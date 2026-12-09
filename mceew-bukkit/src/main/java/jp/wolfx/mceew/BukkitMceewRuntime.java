@@ -14,7 +14,9 @@ import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
+import jp.wolfx.mceew.jma.JmaBulletin;
 import jp.wolfx.mceew.notification.NotificationSource;
+import jp.wolfx.mceew.websocket.WebSocketConnectionManager.DelayScheduler;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -33,6 +35,10 @@ final class BukkitMceewRuntime {
 
     void applyConfiguration(FileConfiguration configuration) {
         settings = new Settings(configuration);
+        // Bukkit reconnects after reload. The next verified snapshot announces any newly enabled alert.
+        if (!settings.policy.bulletinEnabled(NotificationSource.JMA_TSUNAMI)) {
+            processor.configureTsunamiNotifications(settings.policy);
+        }
     }
 
     private static final class Settings {
@@ -41,6 +47,7 @@ final class BukkitMceewRuntime {
         final boolean broadcast;
         final boolean title;
         final boolean alert;
+        final EnumMap<NotificationSource, BulletinChannels> bulletinChannels = new EnumMap<>(NotificationSource.class);
         final boolean jmaList;
         final boolean cencList;
         final String jmaTemplate;
@@ -58,7 +65,8 @@ final class BukkitMceewRuntime {
                     config.getBoolean("enable_jp"), config.getBoolean("enable_sc"),
                     config.getBoolean("enable_fj"), config.getBoolean("enable_cwa"),
                     config.getBoolean("enable_cenceew"), config.getBoolean("enable_cq"), timeFormat,
-                    MinimumIntensity.fromConfig(minimums));
+                    MinimumIntensity.fromConfig(minimums), config.getBoolean("enable_jma_tsunami", true),
+                    config.getBoolean("enable_jma_special_eq", true));
             broadcast = config.getBoolean("Action.broadcast");
             title = config.getBoolean("Action.title");
             alert = config.getBoolean("Action.alert");
@@ -66,6 +74,8 @@ final class BukkitMceewRuntime {
             cencList = config.getBoolean("Action.cenc");
             jmaTemplate = template(config, "Message.Jma.broadcast");
             cencTemplate = template(config, "Message.Cenc.broadcast");
+            addBulletin(config, NotificationSource.JMA_TSUNAMI, "Tsunami");
+            addBulletin(config, NotificationSource.JMA_SPECIAL_EQ, "SpecialEarthquake");
             profiles.put(NotificationSource.JMA_ALERT, profile(config, "Alert"));
             profiles.put(NotificationSource.JMA_FORECAST, profile(config, "Forecast"));
             profiles.put(NotificationSource.SICHUAN_EEW, profile(config, "Sichuan"));
@@ -73,6 +83,11 @@ final class BukkitMceewRuntime {
             profiles.put(NotificationSource.CWA_EEW, profile(config, "Cwa"));
             profiles.put(NotificationSource.CENC_EEW, profile(config, "CencEEW"));
             profiles.put(NotificationSource.CHONGQING_EEW, profile(config, "Chongqing"));
+        }
+
+        private void addBulletin(FileConfiguration config, NotificationSource source, String key) {
+            profiles.put(source, profile(config, key));
+            bulletinChannels.put(source, new BulletinChannels(config, key));
         }
 
         private static String template(FileConfiguration config, String path) {
@@ -89,10 +104,53 @@ final class BukkitMceewRuntime {
         }
     }
 
+    private static final class BulletinChannels {
+        final boolean broadcast;
+        final boolean title;
+        final boolean sound;
+
+        BulletinChannels(FileConfiguration config, String key) {
+            String path = "Action." + key + ".";
+            broadcast = config.getBoolean(path + "broadcast", true);
+            title = config.getBoolean(path + "title", true);
+            sound = config.getBoolean(path + "alert", true);
+        }
+    }
+
+    void monitorTsunamiDeadlines(DelayScheduler scheduler) {
+        processor.monitorTsunamiDeadlines(scheduler, result -> result.bulletins().forEach(this::deliverBulletin));
+    }
+
+    void stopTsunamiDeadlines() {
+        processor.stopTsunamiDeadlines();
+    }
+
+    void connectionChanged(boolean open) {
+        processor.connectionChanged(open);
+    }
+
+    String bulletinInformation(NotificationSource source, String product) {
+        return processor.bulletinInformation(source, settings.timeFormat, product);
+    }
+
+    void deliverBulletin(JmaBulletin bulletin) {
+        NotificationSource source = bulletin.source();
+        notificationDispatcher.deliverBulletin(source, () -> {
+            Settings current = settings;
+            boolean enabled = bulletin.isTest() || current.policy.bulletinEnabled(source);
+            BulletinChannels channels = current.bulletinChannels.get(source);
+            return NotificationIntentFactory.fromBulletin(bulletin, current.profiles.get(source),
+                    enabled && current.broadcast && channels.broadcast, enabled && current.title && channels.title,
+                    enabled && current.alert && channels.sound);
+        });
+    }
+
     void handleWebSocketMessage(String message) {
         Settings current = settings;
         WolfxMessageProcessor.ProcessingResult result = processor.process(message, current.policy);
-        if (result.outcome() == WolfxMessageProcessor.Outcome.FRESH_REALTIME) {
+        if (result.outcome() == WolfxMessageProcessor.Outcome.JMA_BULLETINS) {
+            result.bulletins().forEach(this::deliverBulletin);
+        } else if (result.outcome() == WolfxMessageProcessor.Outcome.FRESH_REALTIME) {
             RealtimeEewEvent event = result.realtimeEvent();
             NotificationSource source = event.notificationSource();
             Supplier<NotificationIntent> notice = () -> {

@@ -15,6 +15,8 @@ final class VelocityNotificationSources {
     static {
         Map<String, NotificationSource> byKey = new LinkedHashMap<>();
         byKey.put("jma_alert", NotificationSource.JMA_ALERT);
+        byKey.put("jma_tsunami", NotificationSource.JMA_TSUNAMI);
+        byKey.put("jma_special_eq", NotificationSource.JMA_SPECIAL_EQ);
         byKey.put("jma_forecast", NotificationSource.JMA_FORECAST);
         byKey.put("sichuan", NotificationSource.SICHUAN_EEW);
         byKey.put("fujian", NotificationSource.FUJIAN_EEW);
