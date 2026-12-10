@@ -1,107 +1,99 @@
 # MCEEW
 
-MCEEW brings earthquake and tsunami information from Wolfx into Minecraft. Run it on a
-standalone server or send alerts across a proxy network.
+MCEEW brings earthquake early warnings, earthquake reports and tsunami information
+from Wolfx into Minecraft. Run it on a standalone server or send notifications
+across a proxy network.
 
 ## Features
 
-- Receives JMA, CENC, Sichuan, Fujian and Chongqing earthquake warnings, plus CWA warnings where Wolfx supplies them
-- Announces earthquake reports from JMA and CENC and lets players look up the latest report
-- Announces JMA tsunami warnings, changes and observations, and new Nankai Trough or Hokkaido–Sanriku earthquake bulletins
-- Filters earthquake warnings and reports by each feed's minimum predicted, observed or reference intensity
-- Sends configurable chat messages, titles and, on supported platforms, sounds
-- Filters alerts by player permission and, on proxies, by backend server or group
+- **Earthquake early warnings** from JMA (forecasts and warnings), Sichuan, Fujian, CWA, CENC and Chongqing. CWA delivery depends on availability from Wolfx.
+- **Earthquake information** from JMA and CENC. Players can read reports in chat or look up the latest one, including JMA's observed shaking and CENC's automatic or reviewed determination.
+- **JMA tsunami information** with warnings, advisories, area changes and observations. **JMA special earthquake information** covers Nankai Trough and Hokkaido–Sanriku bulletins.
+- **Minimum intensity** for seven feeds. Choose the minimum predicted, observed or reference intensity for each feed that supplies it. All thresholds are off by default.
+- **Configurable delivery** through chat, titles and supported sounds. Control who receives alerts with player permissions and, on proxies, backend servers or groups.
+
+In-game notifications depend on the upstream feed and the server connection.
+For emergency decisions, follow official warnings and local evacuation instructions.
+[Wolfx data usage notes](https://wolfx.jp/en/docs/open-api)
 
 ## Downloads and requirements
 
-Get all three editions on [Modrinth](https://modrinth.com/plugin/mceew).
-The standalone server edition is also on [SpigotMC](https://www.spigotmc.org/resources/mceew-earthquake-early-warning.104549/).
+Choose the JAR for the host that will send notifications.
+[GitHub Releases](https://github.com/TenkyuChimata/MCEEW/releases) · [Modrinth](https://modrinth.com/plugin/mceew) · [SpigotMC (Bukkit edition)](https://www.spigotmc.org/resources/mceew-earthquake-early-warning.104549/)
 
-| Platform | Release JAR | Java | Warning channels |
+| Platform | Release JAR | Java | Available channels |
 | --- | --- | --- | --- |
-| Spigot or Paper 1.13.2+, Folia 1.19.4+ | `MCEEW-2.10.0.jar` | 11+ | Chat, title, sound |
-| Velocity | `MCEEW-Velocity-2.10.0.jar` | 17+ for 3.4.x, 21+ for 3.5.x, 25+ for 4.x | Chat, title, sound |
-| BungeeCord or Waterfall 1.21 (final release) | `MCEEW-BungeeCord-2.10.0.jar` | 11+ for the plugin | Chat, title |
+| Spigot or Paper 1.13.2+, Folia 1.19.4+ | `MCEEW-2.10.0.jar` | 11+ for the plugin | Chat, title, sound |
+| Velocity 3.4.x, 3.5.x or 4.x | `MCEEW-Velocity-2.10.0.jar` | 17+ for 3.4.x, 21+ for 3.5.x, 25+ for 4.x | Chat, title, sound |
+| BungeeCord or the final Waterfall 1.21 release | `MCEEW-BungeeCord-2.10.0.jar` | 11+ for the plugin | Chat, title |
 
 Use the Java version required by your server or proxy if it is higher. Velocity
-sound requires a player on a backend server with a Minecraft Java client running
-1.19.3 or newer.
+sound requires a player connected to a backend with a Minecraft Java client
+running 1.19.3 or newer.
 
-## Installation
+## Installation and upgrade
 
-1. Put the matching JAR in your server or proxy's `plugins/` directory. **For network-wide alerts, install MCEEW on the proxy only.** A second copy on a backend can send duplicate alerts.
-2. Start the server or proxy to generate `plugins/MCEEW/config.yml` (`plugins/mceew/config.yml` on Velocity).
-3. Edit the file to choose your warning sources and messages, then run `/eew reload`. Run `/eew test alert` when ready to send a marked test to players.
+1. Stop the server or proxy. Place the matching JAR in its `plugins/` directory, replacing the old JAR on upgrade. **For network-wide alerts, install MCEEW on the proxy only.** A second copy on a backend can send duplicate notifications.
+2. Start the host. The configuration file is `plugins/MCEEW/config.yml` on Bukkit and BungeeCord/Waterfall, or `plugins/mceew/config.yml` on Velocity.
+3. Choose your sources and notification settings, then run `/eew reload`. Use `/eew info jma` to read the latest report or `/eew test alert` to send players a marked example.
 
-On upgrade, MCEEW 2.10.0 backs up the Bukkit configuration and migrates 2.9.2
-from schema 9 to 10 in one step. Earlier releases also upgrade automatically.
-Velocity and BungeeCord/Waterfall keep schema 1. [Configuration upgrade details](docs/CONFIGURATION.md#upgrading-existing-templates)
-
-If tests reach players but live reports seem quiet, check the console for
-`Connected to WebSocket API.` and try `/eew info jma`. The first earthquake
-list fills the cache silently. If the cache is populated, check the source
-switch, minimum intensity and player permissions.
-
-### Minimum intensity
-
-All feeds start unfiltered. For example, these top-level settings on any edition
-start JMA forecast notifications at shindo 5 lower and CENC earthquake report
-notifications at reference intensity VI. Equality qualifies. Apply the change
-with `/eew reload`.
-
-```yaml
-minimum_intensity:
-  jma_eew: "5-"
-  cenc_eqlist: 6
-```
-
-An official JMA warning or an unknown intensity can open an event. Once it
-qualifies, later corrections, downgrades and cancellations can still reach
-players. The configuration guide lists each supported feed and its intensity scale.
-[Minimum intensity settings](docs/CONFIGURATION.md#minimum-intensity)
-
-### JMA tsunami and special earthquake bulletins
-
-Both feeds are enabled by default. A verified tsunami warning or advisory already in force
-is announced when the server connects. Players can check the current verification status
-with `/eew info tsunami`. Use `/eew info special` for dated reports by product. Routine
-explanations use chat. Shaking thresholds apply independently to the earthquake feeds.
-[Bulletin settings and delivery](docs/CONFIGURATION.md#jma-tsunami-and-special-earthquake-information)
+When upgrading from 2.9.2, Bukkit saves the original configuration as
+`config.yml.v9.bak` and migrates it from version 9 to 10. Velocity and
+BungeeCord/Waterfall keep configuration version 1 and load the new defaults
+without rewriting the file. Custom message templates are preserved.
+[Configuration and upgrade guide](docs/CONFIGURATION.md)
 
 ## Commands and permissions
 
-`/mceew` is an alias for `/eew`.
+`/mceew` is an alias for `/eew`. Players receive notifications by default.
 
 | Command | Who can use it | What it does |
 | --- | --- | --- |
 | `/eew` | Everyone | Shows the plugin version and command help |
-| `/eew info jma`, `/eew info cenc` | Everyone | Shows the latest cached report from that source |
-| `/eew info tsunami`, `/eew info special [product]` | Everyone | Shows tsunami status or the latest special earthquake reports. A product code opens its official text |
-| `/eew test <source>` | Admins | Sends a test warning for `forecast`, `alert`, `sc`, `fj`, `cwa`, `cenc`, `cq`, `tsunami`, or `special` |
+| `/eew info jma`, `/eew info cenc` | Everyone | Shows the latest earthquake report from that source |
+| `/eew info tsunami` | Everyone | Shows the tsunami status and affected coasts, or tells you when current information is unavailable |
+| `/eew info special [product]` | Everyone | Lists dated special earthquake bulletins. Add a product code to read its official text |
+| `/eew test <source>` | Admins | Sends a marked example to players. Use `/eew test` to list the available examples |
 | `/eew reload` | Admins | Applies changes to `config.yml` |
 
-On standalone servers, test and reload require operator status. On a proxy,
-grant `mceew.admin` to administrators. Players receive alerts by default.
-For source switches, message placeholders, notification permissions and proxy
-targeting examples, see the [configuration guide](docs/CONFIGURATION.md).
-
-## Building
-
-With Maven and JDK 25, run `mvn clean verify` from the repository root. The three
-release JARs are in `mceew-bukkit/target/`, `mceew-velocity/target/`, and
-`mceew-bungeecord/target/`.
+Use the console or an operator account for test and reload on Bukkit. Grant
+`mceew.admin` to proxy administrators. The configuration guide lists the
+per-source notification permissions and proxy targeting rules.
 
 ## Screenshots
 
-![1.png](https://s2.loli.net/2024/02/29/IwmO7C4foXhk2ZP.png)
-![2.png](https://s2.loli.net/2024/02/29/G9EjJDSUtwyVgMQ.png)
-![3.png](https://s2.loli.net/2024/02/29/kUsoMQPlBz98DcW.png)
-![4.png](https://s2.loli.net/2024/02/29/ncFAuWD4wEsqIah.png)
-![5.png](https://s2.loli.net/2024/04/03/QltcV4RZfe8kwIm.png)
-![6.png](https://s2.loli.net/2025/09/13/GNYrfU8JQTP7IdE.png)
-![7.png](https://files.seeusercontent.com/2026/08/09/8gkT/2026-08-09_233526.png)
-![8.png](https://s2.loli.net/2024/02/29/OSGKuyq9zE8ChTY.png)
-![9.png](https://s2.loli.net/2024/02/29/tuXgnVqkrxQoYGJ.png)
+These screenshots show a vanilla Minecraft Java 1.21.11 replay of notifications
+sent by MCEEW on Paper. The reports, dates and places are controlled examples.
+Select an image to view it at its original pixel size.
+
+| JMA tsunami information | JMA special earthquake information |
+| --- | --- |
+| [![A tsunami warning upgrade names the Okinawa Main Island area and gives wave details in chat](docs/screenshots/jma-tsunami.png)](docs/screenshots/jma-tsunami.png) | [![A corrected Nankai Trough bulletin shows the category 巨大地震注意 below the title](docs/screenshots/jma-special-earthquake.png)](docs/screenshots/jma-special-earthquake.png) |
+
+<details>
+<summary>Earthquake early warnings and earthquake reports (8 feeds)</summary>
+
+| JMA early warning | Sichuan early warning |
+| --- | --- |
+| [![JMA warning with an assumed hypocenter and predicted intensity 6 lower](docs/screenshots/jma-eew.png)](docs/screenshots/jma-eew.png) | [![Sichuan warning with intensity 8 in the title and the full epicenter name in the subtitle](docs/screenshots/sichuan-eew.png)](docs/screenshots/sichuan-eew.png) |
+
+The following four views show the in-game title and subtitle.
+
+| Fujian early warning | CWA early warning |
+| --- | --- |
+| [![Fujian warning with the epicenter and estimated magnitude 3.1](docs/screenshots/fujian-eew.png)](docs/screenshots/fujian-eew.png) | [![CWA warning with the place name and predicted intensity 2 in Traditional Chinese](docs/screenshots/cwa-eew.png)](docs/screenshots/cwa-eew.png) |
+
+| CENC early warning | Chongqing early warning |
+| --- | --- |
+| [![China Earthquake Networks Center warning with predicted intensity 6 and the epicenter](docs/screenshots/cenc-eew.png)](docs/screenshots/cenc-eew.png) | [![Chongqing warning with predicted intensity 6 and the epicenter](docs/screenshots/chongqing-eew.png)](docs/screenshots/chongqing-eew.png) |
+
+Earthquake reports appear in chat only. Each view shows one complete report.
+
+| JMA earthquake information | CENC earthquake information |
+| --- | --- |
+| [![JMA chat report with observed intensity 5 lower, long-period ground motion class 3 and the official comment](docs/screenshots/jma-earthquake-information.png)](docs/screenshots/jma-earthquake-information.png) | [![Reviewed CENC chat report with reference intensity 5 and separate origin and issue times](docs/screenshots/cenc-earthquake-information.png)](docs/screenshots/cenc-earthquake-information.png) |
+
+</details>
 
 ## bStats
 
@@ -110,3 +102,12 @@ release JARs are in `mceew-bukkit/target/`, `mceew-velocity/target/`, and
 [![Velocity usage](https://bstats.org/signatures/velocity/MCEEW.svg)](https://bstats.org/plugin/velocity/MCEEW/33363)
 
 [![BungeeCord and Waterfall usage](https://bstats.org/signatures/bungeecord/MCEEW.svg)](https://bstats.org/plugin/bungeecord/MCEEW/33371)
+
+## Building
+
+With Maven and JDK 25, run `mvn clean verify` from the repository root. The
+release JARs are in each platform module's `target/` directory.
+
+## License
+
+[GNU General Public License v3.0](LICENSE)
