@@ -64,7 +64,8 @@ def inspect(platform, core_classes):
                 sys.exit(f"{jar}: {entry} targets {major}, expected {expected}")
             if owner in FORBIDDEN and re.search(FORBIDDEN[owner], data):
                 sys.exit(f"{jar}: {entry} references a prohibited API")
-        required = own | core_classes | {PACKAGE + "previous-message-defaults.json"}
+        history = PACKAGE + "previous-message-defaults.json"
+        required = own | core_classes | {history}
         if platform == "core":
             if any(key in entries for key in ("plugin.yml", "bungee.yml", "velocity-plugin.json", "config.yml")):
                 sys.exit(f"{jar}: core contains platform metadata")
@@ -77,6 +78,8 @@ def inspect(platform, core_classes):
         missing = required.difference(entries)
         if missing:
             sys.exit(f"{jar}: missing {sorted(missing)}")
+        if archive.read(history) != (Path("mceew-core/target/classes") / history).read_bytes():
+            sys.exit(f"{jar}: bundled template history differs from the Maven-tested resource")
     print(f"Verified {jar}", flush=True)
     return jar
 

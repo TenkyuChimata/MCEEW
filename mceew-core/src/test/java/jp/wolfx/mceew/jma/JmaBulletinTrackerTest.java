@@ -38,6 +38,11 @@ class JmaBulletinTrackerTest {
         assertTrue(highest.render("%forecast_height%").contains("巨大"));
         assertFalse(highest.render("%forecast_height%").contains("0m"));
         assertTrue(highest.render("%areas%").contains("ほか"));
+        assertEquals("発表 岩手県 ほか", highest.render("%screen_action% %screen_area%"));
+        assertTrue(highest.render("%primary_areas%").contains("宮城県"));
+        for (var area : major.getAsJsonArray("areas")) {
+            assertTrue(info().contains(area.getAsJsonObject().get("name").getAsString()));
+        }
         assertTrue(send(warning).isEmpty());
         assertFalse(raised.isCurrent());
 
@@ -76,6 +81,7 @@ class JmaBulletinTrackerTest {
         JmaBulletin upgrade = send(frame).get(0);
         assertTrue(upgrade.prominent());
         assertEquals("最高区分を引き上げ", upgrade.render("%action%"));
+        assertEquals("引き上げ", upgrade.render("%screen_action%"));
         assertTrue(upgrade.render("%changes%").contains("津波注意報→津波警報"));
         area.addProperty("level", "advisory");
         JmaBulletin downgrade = send(frame).get(0);
@@ -319,10 +325,14 @@ class JmaBulletinTrackerTest {
         assertEquals(4, issued.size());
         assertTrue(issued.get(0).prominent());
         assertTrue(issued.get(0).render("%headline%").contains("巨大地震警戒"));
+        assertEquals("§c南海トラフ臨時情報|巨大地震警戒",
+                issued.get(0).render("%status_color%%screen_title%|%screen_subtitle%"));
         assertFalse(issued.get(1).prominent());
         assertFalse(issued.get(2).prominent());
         assertEquals("§7 定例解説", issued.get(2).render("%status_color% %label%"));
         assertTrue(issued.get(3).prominent());
+        assertEquals("§6後発地震注意情報|北海道・三陸沖",
+                issued.get(3).render("%status_color%%screen_title%|%screen_subtitle%"));
         assertEquals("次回発表の説明|参考解説", issued.get(3).render("%next%|%appendix%"));
         assertTrue(special(frame).isEmpty());
         JsonObject older = frame.deepCopy();
@@ -346,6 +356,32 @@ class JmaBulletinTrackerTest {
         reports.get(0).getAsJsonObject().addProperty("time", clock.now.plusSeconds(20).toString());
         assertTrue(special(frame).isEmpty());
         assertTrue(specialInfo().contains("取消"));
+    }
+
+    @Test
+    void nankaiCategoryInOfficialTitleAloneStillDistinguishesAttentionAndCorrection() {
+        assertTrue(special(WolfxFixtures.recordedReport("jma_special_eq", "jma_special_eq")).isEmpty());
+        JsonObject frame = WolfxFixtures.recordedReport("jma_special_eq_backfill", "jma_special_eq");
+        JsonObject report = frame.getAsJsonArray("reports").get(0).getAsJsonObject();
+        report.remove("label");
+        report.addProperty("time", clock.now.toString());
+        JmaBulletin notice = special(frame).get(0);
+        assertTrue(notice.prominent());
+        assertEquals("§6南海トラフ臨時情報|巨大地震注意",
+                notice.render("%status_color%%screen_title%|%screen_subtitle%"));
+        String headline = "南海トラフ地震臨時情報（巨大地震注意）";
+        assertEquals(headline, notice.render("%report_title%"));
+        assertEquals(headline + "　発表　2026-12-07 18:00:00", notice.render("%headline%　%action%　%report_time%"));
+
+        report.addProperty("status", "corrected");
+        JmaBulletin correction = special(frame).get(0);
+        assertTrue(correction.prominent());
+        assertEquals("巨大地震注意　訂正", correction.render("%screen_subtitle%"));
+        assertTrue(specialInfo().contains(headline + "　訂正　2026-12-07 18:00:00 JST"));
+        report.addProperty("status", "cancelled");
+        assertFalse(special(frame).get(0).prominent());
+        assertTrue(tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "VYSE50")
+                .contains(headline + "　取消"));
     }
 
     @Test

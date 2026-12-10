@@ -12,7 +12,10 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/** Exact per-setting matches for the shipped 2.9 and earlier 2.10 templates. */
+/**
+ * Exact message and time-format defaults shipped through 2.9.2.
+ * Proxy paths include the edition because their released CWA messages differ.
+ */
 public final class PreviousMessageDefaults {
     private static final Map<String, Set<String>> VALUES = load();
 
@@ -32,9 +35,10 @@ public final class PreviousMessageDefaults {
             InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8);
             for (JsonElement entry : JsonParser.parseReader(reader).getAsJsonArray()) {
                 JsonObject setting = entry.getAsJsonObject();
-                Set<String> values = new HashSet<>();
-                for (JsonElement value : setting.getAsJsonArray("values")) values.add(value.getAsString());
-                for (JsonElement path : setting.getAsJsonArray("paths")) result.put(path.getAsString(), values);
+                String value = setting.get("value").getAsString();
+                for (JsonElement path : setting.getAsJsonArray("paths")) {
+                    result.computeIfAbsent(path.getAsString(), key -> new HashSet<>()).add(value);
+                }
             }
         } catch (IOException error) {
             throw new IllegalStateException("Cannot read previous message defaults", error);

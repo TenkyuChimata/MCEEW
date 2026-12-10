@@ -94,9 +94,18 @@ final class TsunamiAreas {
             if (!name.isEmpty()) groups.computeIfAbsent(Level.read(area), level -> new ArrayList<>()).add(name);
         }
         List<String> summaries = new ArrayList<>();
-        groups.forEach((level, names) -> summaries.add(level.label + " " + few(names, 2)));
+        List<String> full = new ArrayList<>();
+        groups.forEach((level, names) -> {
+            summaries.add(level.label + " " + few(names, 2));
+            full.add(level.label + " " + String.join("・", names));
+        });
         notice.put("areas", String.join(" ／ ", summaries));
-        if (groups.containsKey(highest())) notice.put("primary_areas", few(groups.get(highest()), 2));
+        notice.put("all_areas", String.join(" ／ ", full));
+        List<String> primary = groups.get(highest());
+        if (primary != null) {
+            notice.put("primary_areas", few(primary, 2));
+            notice.put("screen_area", primary.get(0) + (primary.size() > 1 ? " ほか" : ""));
+        }
         notice.put("first_wave", representativeWave("firstWave", pattern))
                 .put("forecast_height", representativeWave("maxWave", pattern))
                 .put("station", stationForecast(areas, pattern));

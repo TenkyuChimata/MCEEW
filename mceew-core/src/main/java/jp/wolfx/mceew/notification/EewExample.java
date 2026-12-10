@@ -65,9 +65,7 @@ public enum EewExample {
                 isJma() ? EarthquakeTimeFormatter.JMA_TIME : EarthquakeTimeFormatter.CHINA_TIME,
                 timeFormat, EarthquakeTimeFormatter.sourceZone(source).getId(), origin);
         String marker = isJma() ? "§b【テスト】§r" : this == CWA ? "§b【測試】§r" : "§b【测试】§r";
-        NotificationProfile marked = new NotificationProfile(marker + profile.getBroadcastTemplate(),
-                marker + profile.getTitleTemplate(), marker + profile.getSubtitleTemplate(),
-                profile.getSoundKey(), profile.getSoundVolume(), profile.getSoundPitch());
+        NotificationProfile marked = profile.markedForTest(marker);
         if (isJma()) {
             return NotificationIntentFactory.jma(this == ALERT ? "警報" : "予報", issued, time, serial,
                     latitude, longitude, region, magnitude, depth, LegacyTextFormatter.shindo(intensity),

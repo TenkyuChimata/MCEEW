@@ -225,16 +225,18 @@ class VelocityConfigLoaderTest {
         NotificationIntent notice = NotificationIntentFactory.jma("警報", "", "", "1", "", "", "能登半島沖",
                 "", "", "", "最終報", false, true, false,
                 settings.source(NotificationSource.JMA_ALERT).profile(), settings.source(NotificationSource.JMA_FORECAST).profile());
-        assertEquals("§c緊急地震速報（警報） 最終報", notice.getTitle().renderTitle());
+        assertEquals("§c緊急地震速報 警報", notice.getTitle().renderTitle());
         assertEquals(" 能登半島沖 ", notice.getTitle().renderSubtitle());
         assertEquals(yaml, Files.readString(config));
     }
 
     @Test
     void everyBundledChatTitleAndSubtitleAgreesAcrossPlatforms() throws IOException {
-        Map<String, String> names = Map.of("Alert", "jma_alert", "Forecast", "jma_forecast", "Fjea", "fujian",
-                "Sichuan", "sichuan", "Chongqing", "chongqing", "Cwa", "cwa", "CencEEW", "cenc_eew",
-                "Jma", "jma_eqlist", "Cenc", "cenc_eqlist");
+        Map<String, String> names = Map.ofEntries(
+                Map.entry("Alert", "jma_alert"), Map.entry("Forecast", "jma_forecast"), Map.entry("Fjea", "fujian"),
+                Map.entry("Sichuan", "sichuan"), Map.entry("Chongqing", "chongqing"), Map.entry("Cwa", "cwa"),
+                Map.entry("CencEEW", "cenc_eew"), Map.entry("Jma", "jma_eqlist"), Map.entry("Cenc", "cenc_eqlist"),
+                Map.entry("Tsunami", "jma_tsunami"), Map.entry("SpecialEarthquake", "jma_special_eq"));
         Map<?, ?> standalone = bundledSection("bukkit", "Message");
         for (String proxy : new String[]{"velocity", "bungeecord"}) {
             Map<?, ?> sources = bundledSection(proxy, "notifications", "sources");
@@ -285,7 +287,7 @@ class VelocityConfigLoaderTest {
                         + "§eRegion　§fマグニチュード §e6.0　§f深さ §e10km\n"
                         + "§f発生（JST） origin\n§f発表（JST） report",
                 intent.getChat().render());
-        assertEquals("§c緊急地震速報（警報） 最終報", intent.getTitle().renderTitle());
+        assertEquals("§c緊急地震速報 警報", intent.getTitle().renderTitle());
     }
 
     @Test

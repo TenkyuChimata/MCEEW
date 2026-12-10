@@ -1,10 +1,12 @@
 package jp.wolfx.mceew;
 
 import jp.wolfx.mceew.format.PreviousMessageDefaults;
+import jp.wolfx.mceew.message.MinimumIntensity;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.yaml.snakeyaml.Yaml;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,7 +31,7 @@ import java.util.regex.Pattern;
  * Prepares config.yml before Bukkit exposes it to the plugin runtime.
  */
 final class ConfigManager {
-    static final int CURRENT_CONFIG_VERSION = 11;
+    static final int CURRENT_CONFIG_VERSION = 10;
     private static final String CONFIG_NAME = "config.yml";
     private static final String LEGACY_SOUND_DEFAULT = "BLOCK_NOTE_BLOCK_PLING";
     private static final String CURRENT_SOUND_DEFAULT = "block.note_block.pling";
@@ -72,8 +74,10 @@ final class ConfigManager {
 
     @FunctionalInterface
     private interface Migration {
-        boolean apply(YamlConfiguration configuration);
+        boolean apply(YamlConfiguration configuration, Map<String, String> templateUpdates);
     }
+
+    private static final Migration BUNDLED_DEFAULTS_ONLY = (config, defaults) -> false;
 
     enum Outcome {
         CREATED,
@@ -180,16 +184,15 @@ final class ConfigManager {
         this.defaultsProvider = Objects.requireNonNull(defaultsProvider, "defaultsProvider");
         this.logger = Objects.requireNonNull(logger, "logger");
         this.files = Objects.requireNonNull(files, "files");
-        migrations.put(1, this::migrate1To2);
-        migrations.put(2, this::migrate2To3);
-        migrations.put(3, this::migrate3To4);
-        migrations.put(4, this::migrate4To5);
-        migrations.put(5, this::migrate5To6);
-        migrations.put(6, this::migrate6To7);
-        migrations.put(7, this::migrate7To8);
-        migrations.put(8, this::migrate8To9);
+        migrations.put(1, (config, defaults) -> migrate1To2(config));
+        migrations.put(2, BUNDLED_DEFAULTS_ONLY); // v3 message changes
+        migrations.put(3, BUNDLED_DEFAULTS_ONLY); // v4 Fujian is a distinct source from CWA
+        migrations.put(4, (config, defaults) -> migrate4To5(config));
+        migrations.put(5, BUNDLED_DEFAULTS_ONLY); // v6 CWA message change
+        migrations.put(6, (config, defaults) -> migrate6To7(config));
+        migrations.put(7, BUNDLED_DEFAULTS_ONLY); // v8 CENC EEW
+        migrations.put(8, BUNDLED_DEFAULTS_ONLY); // v9 Chongqing EEW
         migrations.put(9, this::migrate9To10);
-        migrations.put(10, config -> false); // New source keys are supplied by recursive default repair.
     }
 
     synchronized PrepareResult prepareConfig() throws ConfigPreparationException {
@@ -259,10 +262,7 @@ final class ConfigManager {
         }
         if (migrationStart < CURRENT_CONFIG_VERSION) {
             validateMigrationChain(migrationStart);
-            if (legacyLayout != null) {
-                migrationChanged = applyLegacyMigration(user, legacyLayout);
-            }
-            migrationChanged |= applyMigrations(user, migrationStart);
+            migrationChanged = applyMigrations(user, defaults.configuration, migrationStart, legacyLayout);
         }
         int repairedValues = repairFromDefaults(user, defaults.configuration);
         boolean versionChanged = originalVersion == null
@@ -279,7 +279,7 @@ final class ConfigManager {
         createBackup(backup, originalVersion);
         byte[] migrated;
         try {
-            migrated = user.saveToString().getBytes(StandardCharsets.UTF_8);
+            migrated = serialize(user, defaults);
         } catch (RuntimeException error) {
             throw failure("configuration serialization", originalVersion, backup, error);
         }
@@ -326,6 +326,22 @@ final class ConfigManager {
         YamlConfiguration configuration = new YamlConfiguration();
         configuration.loadFromString(new String(contents, StandardCharsets.UTF_8));
         return configuration;
+    }
+
+    private byte[] serialize(YamlConfiguration user, Defaults defaults) {
+        // Bukkit drops null leaves when reading YAML. Restore the bundled feed keys on write
+        // so an upgraded file lists every optional threshold, including the disabled ones.
+        String key = MinimumIntensity.CONFIG_KEY;
+        Object thresholds = user.get(key, null);
+        if (thresholds == null || thresholds instanceof ConfigurationSection) {
+            Map<?, ?> bundled = new Yaml().load(new String(defaults.bytes, StandardCharsets.UTF_8));
+            Map<Object, Object> values = new LinkedHashMap<>((Map<?, ?>) bundled.get(key));
+            if (thresholds != null) {
+                values.putAll(((ConfigurationSection) thresholds).getValues(false));
+            }
+            user.set(key, values);
+        }
+        return user.saveToString().getBytes(StandardCharsets.UTF_8);
     }
 
     private Integer readVersion(Object value) {
@@ -408,10 +424,19 @@ final class ConfigManager {
         }
     }
 
-    private boolean applyMigrations(YamlConfiguration configuration, int version) {
-        boolean changed = false;
+    private boolean applyMigrations(YamlConfiguration configuration, YamlConfiguration defaults,
+                                    int version, LegacyLayout legacyLayout) {
+        // Match at the original path. A custom value copied during a rename may happen
+        // to equal a released default at its destination.
+        Map<String, String> templateUpdates = new LinkedHashMap<>();
+        for (String path : defaults.getKeys(true)) {
+            if (PreviousMessageDefaults.matches(path, configuration.get(path, null))) {
+                templateUpdates.put(path, defaults.getString(path));
+            }
+        }
+        boolean changed = legacyLayout != null && applyLegacyMigration(configuration, legacyLayout);
         for (int from = version; from < CURRENT_CONFIG_VERSION; from++) {
-            changed |= migrations.get(from).apply(configuration);
+            changed |= migrations.get(from).apply(configuration, templateUpdates);
         }
         return changed;
     }
@@ -467,16 +492,6 @@ final class ConfigManager {
         return changed;
     }
 
-    private boolean migrate2To3(YamlConfiguration configuration) {
-        // v3 only changes bundled message defaults.
-        return false;
-    }
-
-    private boolean migrate3To4(YamlConfiguration configuration) {
-        // v4 replaces the removed CWA source with a distinct Fujian source. It is not a rename.
-        return false;
-    }
-
     private boolean migrate4To5(YamlConfiguration configuration) {
         // CWA is added back in v5. Preserve CWA values retained from v1-v3 configurations.
         boolean changed = copyIfAbsent(configuration,
@@ -492,11 +507,6 @@ final class ConfigManager {
         changed |= copyIfAbsent(configuration,
                 "Sound.Taiwan.pitch", "Sound.Cwa.pitch");
         return changed;
-    }
-
-    private boolean migrate5To6(YamlConfiguration configuration) {
-        // v6 only changes the bundled CWA message default.
-        return false;
     }
 
     private boolean migrate6To7(YamlConfiguration configuration) {
@@ -578,33 +588,20 @@ final class ConfigManager {
                 + currentPath + "; using the current default sound.");
     }
 
-    private boolean migrate7To8(YamlConfiguration configuration) {
-        // v8 adds CENC EEW keys; generic recursive default repair supplies them.
-        return false;
-    }
-
-    private boolean migrate8To9(YamlConfiguration configuration) {
-        // v9 only adds keys; the generic recursive default repair supplies them.
-        return false;
-    }
-
-    private boolean migrate9To10(YamlConfiguration configuration) {
-        boolean changed = false;
-        for (String path : configuration.getKeys(true)) {
-            if ((path.startsWith("Message.") || path.equals("time_format"))
-                    && PreviousMessageDefaults.matches(path, configuration.get(path, null))) {
-                // The normal default repair below supplies the new value from this edition's YAML.
-                configuration.set(path, null);
-                changed = true;
-            }
-        }
-        return changed;
+    private boolean migrate9To10(YamlConfiguration configuration, Map<String, String> templateUpdates) {
+        // Missing source switches, channels, sounds and messages are filled by repairFromDefaults.
+        templateUpdates.forEach(configuration::set);
+        return !templateUpdates.isEmpty();
     }
 
     private boolean copyIfAbsent(
             YamlConfiguration configuration, String oldPath, String newPath) {
         Object oldValue = configuration.get(oldPath, null);
         if (oldValue == null || configuration.get(newPath, null) != null) {
+            return false;
+        }
+        // An untouched template at a retired path inherits the new path's bundled wording.
+        if (PreviousMessageDefaults.matches(oldPath, oldValue)) {
             return false;
         }
         configuration.set(newPath, oldValue);

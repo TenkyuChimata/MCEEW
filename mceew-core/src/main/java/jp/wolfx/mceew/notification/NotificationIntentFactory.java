@@ -122,18 +122,38 @@ public final class NotificationIntentFactory {
                 ? NotificationSource.JMA_ALERT
                 : NotificationSource.JMA_FORECAST;
         String color = source == NotificationSource.JMA_ALERT ? "§c" : "§e";
-        if (reportType.startsWith("訓練")) color = "§b";
-        if (reportType.contains("取消")) color = "§7";
+        String status = flag;
+        String detail = reportType;
+        boolean training = reportType.startsWith("訓練");
+        if (training) {
+            color = "§b";
+            status = "訓練";
+            detail = flag + reportType.substring("訓練".length());
+        }
+        if (reportType.contains("取消")) {
+            color = "§7";
+            status = "取消";
+            detail = (training ? "訓練 " : "") + flag;
+            if (LegacyTextFormatter.hasDisplayValue(region)) detail += " " + region;
+        } else if (LegacyTextFormatter.hasDisplayValue(shindo)) {
+            detail = (detail.isEmpty() ? "" : detail + " ") + "予測震度 " + shindo;
+        } else if (detail.isEmpty()) {
+            detail = region;
+        }
         return realtime(
                 source,
                 broadcastEnabled,
                 titleEnabled,
                 alertEnabled,
                 profile,
+                "%screen_title%", profile.screenTitle(source) + " " + status,
+                "%screen_subtitle%", detail,
                 "%event_id%", event == null ? "" : event.getEventId(),
                 "%code_type%", event == null ? "" : event.getCodeType(),
                 "%warn_areas%", event == null ? "" : event.getWarningAreas(),
                 "%forecast_areas%", event == null ? "" : event.getForecastAreas(),
+                "%all_warn_areas%", event == null ? "" : event.getAllWarningAreas(),
+                "%all_forecast_areas%", event == null ? "" : event.getAllForecastAreas(),
                 "%intensity_change%", event == null ? "" : event.getIntensityChange(),
                 "%origin_label%", event != null && event.isLevelMethod() ? "検知" : "発生",
                 "%status_color%", color,
@@ -192,6 +212,7 @@ public final class NotificationIntentFactory {
                 titleEnabled,
                 alertEnabled,
                 profile,
+                "%screen_title%", profile.screenTitle(source),
                 "%event_id%", eventId,
                 "%type%", cancelled ? "取消" : "",
                 "%status_color%", cancelled ? "§7" : "§c",
@@ -244,6 +265,7 @@ public final class NotificationIntentFactory {
                 titleEnabled,
                 alertEnabled,
                 profile,
+                "%screen_title%", profile.screenTitle(NotificationSource.FUJIAN_EEW),
                 "%event_id%", eventId,
                 "%status_color%", "§c",
                 "%report_time%", reportTime,

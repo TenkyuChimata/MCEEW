@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.io.TempDir;
+import org.yaml.snakeyaml.Yaml;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -32,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HistoricalConfigMigrationTest {
+    private static final String RELEASE_2_9_2 = "v9-v2.9.2.yml";
     private static final List<HistoricalCase> HISTORICAL_CONFIGS = List.of(
             historical("legacy-flat", "v1.1.0", "legacy-flat-v1.1.0.yml", null,
                     "1666464405938be221f4c760df84bdd728679f9f623d0126a06aafa0a7252c8d",
@@ -112,6 +114,70 @@ class HistoricalConfigMigrationTest {
     @TempDir
     Path temporaryDirectory;
 
+    @Test
+    void original292UpgradesDirectlyToEveryBundled210Setting() throws Exception {
+        TestContext context = context("release-2.9.2");
+        byte[] original = resourceBytes(RELEASE_2_9_2);
+        assertEquals("bcc4a39f6689757861b5cbdfc0bacdd0de8f0e4f238bf3cf798640f062cffaec",
+                toHex(MessageDigest.getInstance("SHA-256").digest(original)));
+        writeBytes(context.configPath, original);
+
+        ConfigManager.PrepareResult result = context.manager.prepareConfig();
+        assertEquals(ConfigManager.Outcome.UPGRADED, result.outcome());
+        assertEquals(9, result.originalVersion());
+        assertEquals(expectedBackup(context, 9), result.backup());
+        assertArrayEquals(original, Files.readAllBytes(result.backup()));
+        String upgraded = Files.readString(context.configPath);
+        // Read the on-disk null threshold keys too. Bukkit omits them from getKeys().
+        Map<?, ?> bundled = new Yaml().load(new String(defaultBytes(), StandardCharsets.UTF_8));
+        assertEquals(10, bundled.get("config-version"));
+        Map<?, ?> saved = new Yaml().load(upgraded);
+        assertEquals(bundled, saved);
+
+        assertEquals(ConfigManager.Outcome.UNCHANGED, context.manager.prepareConfig().outcome());
+        assertEquals(upgraded, Files.readString(context.configPath));
+        assertArrayEquals(original, Files.readAllBytes(result.backup()));
+        assertEquals(1, backupCount(context.dataDirectory));
+    }
+
+    @Test
+    void customized292PreservesExactValuesWhileUpdatingAdjacentDefaults() throws Exception {
+        TestContext context = context("custom-2.9.2");
+        YamlConfiguration config = loadResource(RELEASE_2_9_2);
+        Map<String, Object> overrides = Map.ofEntries(
+                Map.entry("Message.Alert.broadcast", config.getString("Message.Alert.broadcast") + " "),
+                Map.entry("Message.Forecast.broadcast", config.getString("Message.Forecast.broadcast")
+                        .replace("&f発生", "&f%origin_label%")),
+                Map.entry("Message.Forecast.title", config.getString("Message.Alert.title")),
+                Map.entry("Message.Tsunami.subtitle", " &b%headline%{? — %primary_areas%} "),
+                Map.entry("notifications.sources.jma_alert.title", config.getString("Message.Alert.title")),
+                Map.entry("Color.Shindo", List.of("&a", "&c")),
+                Map.entry("time_format", "HH:mm:ss.SSS 'JST'"),
+                Map.entry("enable_jma_tsunami", false),
+                Map.entry("Action.SpecialEarthquake.title", false),
+                Map.entry("Sound.Tsunami.type", "custom:tsunami"),
+                Map.entry("minimum_intensity.jma_eew", "5弱"),
+                Map.entry("minimum_intensity.sc_eew", 6));
+        overrides.forEach(config::set);
+        byte[] original = config.saveToString().getBytes(StandardCharsets.UTF_8);
+        writeBytes(context.configPath, original);
+
+        assertEquals(ConfigManager.Outcome.UPGRADED, context.manager.prepareConfig().outcome());
+        YamlConfiguration upgraded = load(context.configPath);
+        overrides.forEach((path, value) -> assertEquals(value, upgraded.get(path), path));
+        YamlConfiguration bundled = loadDefaults();
+        for (String path : List.of("Message.Alert.title", "Message.Forecast.subtitle",
+                "Message.Tsunami.title", "Message.SpecialEarthquake.subtitle", "enable_jma_special_eq")) {
+            assertEquals(bundled.get(path), upgraded.get(path), path);
+        }
+        assertCompleteCurrentConfiguration(upgraded);
+        byte[] firstOutput = Files.readAllBytes(context.configPath);
+        assertEquals(ConfigManager.Outcome.UNCHANGED, context.manager.prepareConfig().outcome());
+        assertArrayEquals(firstOutput, Files.readAllBytes(context.configPath));
+        assertArrayEquals(original, Files.readAllBytes(expectedBackup(context, 9)));
+        assertEquals(1, backupCount(context.dataDirectory));
+    }
+
     @TestFactory
     Stream<DynamicTest> pristineHistoricalConfigsUpgradeDirectlyToCurrentVersion() {
         return HISTORICAL_CONFIGS.stream().map(historical -> DynamicTest.dynamicTest(
@@ -129,6 +195,14 @@ class HistoricalConfigMigrationTest {
                     assertEquals(ConfigManager.Outcome.UPGRADED, first.outcome());
                     assertEquals(historical.version, first.originalVersion());
                     assertCompleteCurrentConfiguration(upgraded);
+                    YamlConfiguration defaults = loadDefaults();
+                    for (String path : defaults.getConfigurationSection("Message").getKeys(true)) {
+                        String key = "Message." + path;
+                        if (defaults.isString(key)) {
+                            assertEquals(defaults.getString(key), upgraded.getString(key), key);
+                        }
+                    }
+                    assertTrue(upgraded.isConfigurationSection("minimum_intensity"));
                     assertEquals("block.note_block.pling",
                             upgraded.getString("Sound.Alert.type"));
                     Path backup = expectedBackup(context, historical.version);
@@ -217,6 +291,21 @@ class HistoricalConfigMigrationTest {
         assertEquals("custom.current.sound", upgraded.getString("Sound.Cwa.type"));
         assertEquals(3.0, upgraded.getDouble("Sound.Cwa.volume"));
         assertFalse(context.logs.contains("ENTITY_ZOMBIE_VILLAGER_AMBIENT"));
+    }
+
+    @Test
+    void renamedCustomTemplateKeepsItsValueEvenIfItMatchesADestinationDefault() throws Exception {
+        TestContext context = context("flat-custom-title");
+        YamlConfiguration flat = loadResource("legacy-flat-v1.1.0.yml");
+        String forecastTitle = loadResource(RELEASE_2_9_2).getString("Message.Forecast.title");
+        flat.set("Message.title", forecastTitle);
+        writeBytes(context.configPath, flat.saveToString().getBytes(StandardCharsets.UTF_8));
+
+        context.manager.prepareConfig();
+        YamlConfiguration upgraded = load(context.configPath);
+        assertEquals(forecastTitle, upgraded.getString("Message.Alert.title"));
+        assertEquals(forecastTitle, upgraded.getString("Message.Forecast.title"));
+        assertEquals(ConfigManager.Outcome.UNCHANGED, context.manager.prepareConfig().outcome());
     }
 
     @Test

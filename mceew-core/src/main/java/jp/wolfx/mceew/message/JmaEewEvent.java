@@ -13,6 +13,8 @@ public final class JmaEewEvent extends RealtimeEewEvent {
     private final String codeType;
     private final String warningAreas;
     private final String forecastAreas;
+    private final String allWarningAreas;
+    private final String allForecastAreas;
     private final String intensityChange;
     private final String depth;
     private final boolean training;
@@ -34,6 +36,8 @@ public final class JmaEewEvent extends RealtimeEewEvent {
         Set<String> warnings = new LinkedHashSet<>();
         Set<String> forecasts = new LinkedHashSet<>();
         if (!isCancelled()) collectAreas(data.get("WarnArea"), warnings, forecasts);
+        allWarningAreas = String.join("、", warnings);
+        allForecastAreas = String.join("、", forecasts);
         warningAreas = summarize(warnings);
         forecastAreas = summarize(forecasts);
         JsonElement change = data.get("MaxIntChange");
@@ -78,6 +82,10 @@ public final class JmaEewEvent extends RealtimeEewEvent {
     public String getCodeType() {
         return codeType;
     }
+
+    public String getAllWarningAreas() { return allWarningAreas; }
+
+    public String getAllForecastAreas() { return allForecastAreas; }
 
     public String getWarningAreas() {
         return warningAreas;

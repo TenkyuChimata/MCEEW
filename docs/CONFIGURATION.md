@@ -48,8 +48,12 @@ continue to govern the earthquake feeds listed below.
 `/eew info tsunami` checks the cached snapshot against the current clock. It shows the
 national warning and forecast areas, a representative first wave and forecast height,
 and the latest related observations with their own issue times. Times are in Japan
-Standard Time and follow the configured date format. Area summaries show up to two
-names per level and a count of the remaining areas.
+Standard Time and follow the configured date format. The query lists all named areas by
+level. The chat heading gives up to two coasts at the highest level and counts
+any others at that level. Changed areas, expected height and first-wave details
+follow when available.
+The title gives the highest alert level. The subtitle gives the change and one
+representative coast, with ほか when the same level covers more coasts.
 
 | Situation | Player delivery |
 | --- | --- |
@@ -95,6 +99,11 @@ referenced appendix privately in the command response.
 | VYSE52 | 南海トラフ地震関連解説情報 | Chat. A 定例解説 uses a subdued heading. |
 | VYSE60 | 北海道・三陸沖後発地震注意情報 | Chat, title and supported sound. |
 
+For VYSE50, the compact title shows 南海トラフ臨時情報 and the subtitle shows
+巨大地震警戒 or 巨大地震注意. VYSE60 shows 後発地震注意情報 above 北海道・三陸沖.
+Corrections add 訂正 to the subtitle. Chat and history show the full headline,
+revision status and issue time.
+
 At cold start the first snapshot fills the history silently. On reconnect MCEEW
 compares each product with the last cached version. It announces missed publications,
 corrections and withdrawals from the previously monitored period if dated within the
@@ -122,9 +131,9 @@ BungeeCord and Waterfall deliver chat and titles.
 | Applies to | Placeholders |
 | --- | --- |
 | Both | `%headline%`, `%action%`, `%status_color%`, `%source_label%`, `%time_label%`, `%product%`, `%report_id%`, `%report_title%`, `%report_time%` (JST), `%event_ids%`, `%text%` |
-| National tsunami | `%areas%` grouped by official level, `%primary_areas%` for a short subtitle, `%changes%` for area changes, `%first_wave%`, `%forecast_height%`, `%station%` for a representative station forecast or high tide, `%comment%`, `%reason%`, `%valid_until%` (verification), `%official_until%` (official deadline) |
+| National tsunami | `%areas%` for a grouped summary, `%all_areas%` for every named area by level, `%primary_areas%` for up to two highest-level coasts and a count, `%screen_area%` and `%screen_action%` for the compact subtitle, `%changes%` for area changes, `%first_wave%`, `%forecast_height%`, `%station%` for a representative station forecast or high tide, `%comment%`, `%reason%`, `%valid_until%` (verification), `%official_until%` (official deadline) |
 | Tsunami observation | `%observed%` for a representative measurement, `%estimated%` for a coastal estimate, `%observed_first_wave%` and `%estimated_first_wave%` for the corresponding site's first wave, `%station%` for a station forecast, `%comment%` |
-| Special earthquake | `%kind%`, `%code%`, `%label%`, `%notice%`, `%next%`, `%appendix%` |
+| Special earthquake | `%screen_title%` and `%screen_subtitle%` for the compact display, `%kind%`, `%code%`, `%label%`, `%notice%`, `%next%`, `%appendix%` |
 
 Use optional template sections for fields that may be absent, for example
 `{?\n観測 %observed%}`. Long official text and appendices are opt-in for automatic
@@ -320,13 +329,16 @@ They can show source text such as `不明` or `仮定値` that optional sections
 | `%num%` | All warnings | Report number |
 | `%flag%` | JMA warnings and forecasts, CENC earthquake reports | JMA warning or forecast, or CENC automatic or reviewed determination |
 | `%type%` | JMA, Fujian and CWA warnings | JMA training, assumed hypocenter, final or cancellation status, Fujian `最终报`, or CWA `取消` |
+| `%screen_title%` | All warnings | Compact heading for the product, with a shorter form for marked test messages. JMA includes the warning, forecast, training or cancellation status |
+| `%screen_subtitle%` | JMA warnings and forecasts | Current report detail and predicted intensity when available. A cancellation identifies the withdrawn classification and available region |
 | `%status_color%` | All warnings | Heading color. Red for warnings, yellow for JMA forecasts, aqua for training and gray for cancellation |
 | `%code_type%`, `%intensity_change%` | JMA warnings and forecasts | Issue category and the source's description of a change in maximum predicted intensity, when meaningful |
 | `%warn_areas%`, `%forecast_areas%` | JMA warnings and forecasts | Separate lists of named warning and forecast areas. Each keeps the first eight distinct names in source order and counts the remainder |
+| `%all_warn_areas%`, `%all_forecast_areas%` | JMA warnings and forecasts | All distinct named areas in source order, used in default chat |
 | `%origin_label%` | JMA warnings and forecasts | Use `%origin_time% %origin_label%` to distinguish occurrence (発生) from detection (検知) |
 | `%report_title%`, `%info%`, `%max_lpgm%` | JMA earthquake reports | Official bulletin title (older rows default to 地震情報), official comment including any tsunami outlook, and observed maximum long-period ground motion class (0–4) |
 
-EEW chat and subtitles identify predicted shaking. A JMA or CWA cancellation
+EEW chat identifies predicted shaking. Sichuan, Chongqing and CENC also show the predicted intensity in the title, leaving the subtitle for the full place name. A JMA or CWA cancellation
 keeps the source, cancellation status, issue time and any available report
 number or region. The previous shaking estimate and hypocenter parameters
 are withdrawn. Include `%type%` in custom JMA and CWA headlines so players
@@ -347,15 +359,30 @@ from predicted arrival. The templates therefore show the affected areas.
 
 ## Upgrading existing templates
 
-Bukkit configuration v11 adds the two source switches, notification profiles and
-channel settings. An upgrade from v10 saves `config.yml.v10.bak` and fills in
-missing defaults. Existing proxy v1 configurations obtain the new source profiles
-from the bundled defaults. Earlier Bukkit configurations also receive the v10
-template migration, which upgrades individual settings that exactly match a
-bundled 2.9.x or previous 2.10.0 default. The migration saves the original
-file (for v9, `config.yml.v9.bak`). The proxies keep platform configuration
-v1 and select the new defaults in memory for the same exact matches.
-An edited message, subtitle or time format keeps its configured value,
-including its spacing and colors. To adopt the new wording in a customized
-field or a much older template, copy that one entry from your edition's
-bundled configuration.
+MCEEW 2.10.0 upgrades the Bukkit configuration from 2.9.2 (schema 9) to
+schema 10 on startup or reload. It saves the original bytes in
+`config.yml.v9.bak`. Earlier releases follow their historical migrations and
+reach the same schema in one load, with a backup named for the original version.
+Recognized unversioned files use `config.yml.legacy.bak`.
+
+The upgrade adds missing source switches, tsunami and special earthquake
+channels, sounds and templates. The `minimum_intensity` section lists the
+available feeds. Each unset threshold allows all intensity levels. For existing
+messages, titles, subtitles and the time format, MCEEW selects the new default
+only when the value exactly matches a released default for that setting.
+Custom colors, placeholders, spacing, time patterns and thresholds are preserved.
+A second load of the upgraded file uses it as saved.
+
+Velocity and BungeeCord/Waterfall keep `platform_config_version: 1`. Their
+loaders fill missing settings and apply the same template matching in memory.
+Existing proxy files keep their original contents.
+
+**Local development builds.** A Bukkit file already marked 10 receives the
+usual repair for missing or mistyped required fields. Its configured template
+strings are retained. Files marked 11–13 follow the newer-version check.
+Compatible files load read-only. If required fields are missing or have an
+incompatible type, preparation stops and the file stays intact. To migrate a
+test installation, set its current file aside and restore the original
+`config.yml.v9.bak` as `config.yml`, or let MCEEW generate a fresh file and
+copy over the settings you want to keep. Carry across any edits made since
+the backup.

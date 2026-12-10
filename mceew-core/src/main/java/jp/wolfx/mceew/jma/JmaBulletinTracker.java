@@ -282,7 +282,7 @@ public final class JmaBulletinTracker {
         String revision = !state.unavailable() && current.report != null && "corrected".equals(current.report.status)
                 ? current.report.action() : "";
         String result = current.describe(state, revision, pattern).build(false).render(
-                "%headline%{?　%action%}{?　%areas%}{?\n予想される高さ %forecast_height%}{?\n第１波 %first_wave%}"
+                "%headline%{?　%action%}{?　%all_areas%}{?\n予想される高さ %forecast_height%}{?\n第１波 %first_wave%}"
                         + "{?\n%time_label% %report_time% JST}{?\n公式期限 %official_until% JST}{?\n照合期限 %valid_until% JST}");
         if (state.allowsObservations()) {
             for (JmaReport report : observations.values()) {

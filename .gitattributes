@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Keep the release fixture checksums stable across checkouts.
+mceew-bukkit/src/test/resources/config-history/*.yml text eol=lf

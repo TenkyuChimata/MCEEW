@@ -58,6 +58,10 @@ class VelocityNotificationOrchestrationTest {
         fixture.environment.scheduler().runAll();
         assertEquals(1, lobby.messages().size());
         assertEquals(1, lobby.titles().size());
+        var plain = PlainTextComponentSerializer.plainText();
+        assertEquals("後発地震注意情報", plain.serialize(lobby.titles().get(0).title()));
+        assertEquals("北海道・三陸沖", plain.serialize(lobby.titles().get(0).subtitle()));
+        assertTrue(plain.serialize(lobby.messages().get(0)).contains("北海道・三陸沖後発地震注意情報　発表"));
         assertTrue(lobby.sounds().isEmpty());
         assertTrue(muted.messages().isEmpty());
         assertTrue(other.messages().isEmpty());
@@ -145,7 +149,8 @@ class VelocityNotificationOrchestrationTest {
         assertFalse(level.contains("10km"));
         assertEquals("緊急地震速報（予報） 取消 第2報\n上川地方南部\n発表（JST） " + now,
                 plain.serialize(player.messages().get(3)));
-        assertEquals("上川地方南部", plain.serialize(player.titles().get(3).subtitle()));
+        assertEquals("緊急地震速報 取消", plain.serialize(player.titles().get(3).title()));
+        assertEquals("予報 上川地方南部", plain.serialize(player.titles().get(3).subtitle()));
     }
 
     @Test

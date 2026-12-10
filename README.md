@@ -33,6 +33,10 @@ sound requires a player on a backend server with a Minecraft Java client running
 2. Start the server or proxy to generate `plugins/MCEEW/config.yml` (`plugins/mceew/config.yml` on Velocity).
 3. Edit the file to choose your warning sources and messages, then run `/eew reload`. Run `/eew test alert` when ready to send a marked test to players.
 
+On upgrade, MCEEW 2.10.0 backs up the Bukkit configuration and migrates 2.9.2
+from schema 9 to 10 in one step. Earlier releases also upgrade automatically.
+Velocity and BungeeCord/Waterfall keep schema 1. [Configuration upgrade details](docs/CONFIGURATION.md#upgrading-existing-templates)
+
 If tests reach players but live reports seem quiet, check the console for
 `Connected to WebSocket API.` and try `/eew info jma`. The first earthquake
 list fills the cache silently. If the cache is populated, check the source

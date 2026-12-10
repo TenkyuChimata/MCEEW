@@ -142,17 +142,27 @@ final class SpecialEarthquakeReports {
             String title = text(report.data, "title");
             if (title.isEmpty()) title = PRODUCTS.get(report.product);
             String label = text(report.data, "label");
-            if (label.isEmpty() && !"VYSE60".equals(report.product)) label = CATEGORY.getOrDefault(text(report.data, "code"), "");
+            boolean hokkaido = "VYSE60".equals(report.product);
+            if (label.isEmpty() && !hokkaido) label = CATEGORY.getOrDefault(text(report.data, "code"), "");
             if (!label.isEmpty() && !title.contains(label)) title += "（" + label + "）";
             boolean nankai = "VYSE50".equals(report.product);
             String category = label.isEmpty() ? title : label;
             boolean warning = nankai && category.contains("巨大地震警戒");
-            boolean attention = (nankai && category.contains("巨大地震注意")) || "VYSE60".equals(report.product);
+            boolean attention = (nankai && category.contains("巨大地震注意")) || hokkaido;
             boolean cancelled = "cancelled".equals(report.status);
             boolean routine = category.contains("定例解説") || category.contains("調査終了");
             String color = cancelled || routine ? "§7" : warning ? "§c" : attention ? "§6" : nankai ? "§e" : "§b";
+            String screenTitle = nankai ? "南海トラフ臨時情報" : hokkaido ? "後発地震注意情報" : PRODUCTS.get(report.product);
+            String screenSubtitle = hokkaido ? "北海道・三陸沖" : label;
+            if (nankai && (warning || attention)) {
+                screenSubtitle = warning ? "巨大地震警戒" : "巨大地震注意";
+            }
+            String action = report.action();
+            if (!"issued".equals(report.status)) {
+                screenSubtitle = screenSubtitle.isEmpty() ? action : screenSubtitle + "　" + action;
+            }
             JmaBulletin.Builder notice = new JmaBulletin.Builder(NotificationSource.JMA_SPECIAL_EQ,
-                    title, report.action(), color);
+                    title, action, color).put("screen_title", screenTitle).put("screen_subtitle", screenSubtitle);
             notice.current = current;
             report.identify(notice, format);
             for (String key : List.of("kind", "code", "label", "text", "notice", "next")) {

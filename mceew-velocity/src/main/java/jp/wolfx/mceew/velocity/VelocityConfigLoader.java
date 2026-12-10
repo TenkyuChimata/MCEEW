@@ -521,7 +521,7 @@ final class VelocityConfigLoader {
             String path
     ) throws VelocityConfigException {
         Object value = user.containsKey(key) ? user.get(key) : fallback.get(key);
-        if (PreviousMessageDefaults.matches(path, value)) value = fallback.get(key);
+        if (PreviousMessageDefaults.matches("velocity." + path, value)) value = fallback.get(key);
         if (!(value instanceof String)) {
             throw new VelocityConfigException(path + " must be a string");
         }

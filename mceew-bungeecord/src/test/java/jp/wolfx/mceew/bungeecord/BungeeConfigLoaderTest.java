@@ -255,10 +255,10 @@ class BungeeConfigLoaderTest {
     @Test
     void oldBundledTitleUpgradesWithoutRewritingCustomSettings() throws Exception {
         String yaml = minimalConfig("all") + "notifications:\n  sources:\n    jma_alert:\n"
-                + "      title: '&c緊急地震速報 (%flag%) %type%'\n      subtitle: ' %region% '";
+                + "      title: '&c緊急地震速報 (%flag%)'\n      subtitle: ' %region% '";
         write(yaml);
         BungeeConfigSnapshot.SourceSettings settings = loader().loadSnapshot().source(NotificationSource.JMA_ALERT);
-        assertEquals("%status_color%緊急地震速報（%flag%）{? %type%}", settings.title());
+        assertEquals("%status_color%%screen_title%", settings.title());
         assertEquals(" %region% ", settings.subtitle());
         assertEquals(yaml, Files.readString(temporaryDirectory.resolve("config.yml")));
     }

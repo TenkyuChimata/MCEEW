@@ -21,9 +21,10 @@
 # %flag%, %type%: product or report status, including cancellations
 # %status_color%: EEW heading color, including JMA training and JMA/CWA cancellations
 # %origin_label%, %code_type%, %warn_areas%, %forecast_areas%, %intensity_change%: JMA EEW
+# %all_warn_areas%, %all_forecast_areas%: every named JMA warning or forecast area
 # %report_title%, %max_lpgm%, %info%: JMA report title, observed long-period class, comment
 # {?...%field%...} shows its text only when all its fields have a usable value.
-# Include the separator or newline inside, e.g. {?\n&f警報対象地域 %warn_areas%}.
+# Include the separator or newline inside, e.g. {?\n&f警報対象地域 %all_warn_areas%}.
 ########################
 
 # Do not change this value. This is the independent Bungee configuration schema version.
@@ -81,43 +82,43 @@ notifications:
     title: true
   sources:
     jma_tsunami:
-      message: "%status_color%%source_label% %headline%{?　%action%}\
-        {?\n&f%areas%}{?\n&f変更 %changes%}\
+      message: "%status_color%%source_label% %headline%{?　%action%}{?　&f%primary_areas%}\
+        {?\n&f変更 %changes%}\
         {?\n&f予想される高さ %forecast_height%}{?\n&f第１波 %first_wave%}\
         {?\n&f観測 %observed%}{?\n&f沿岸推定 %estimated%}\
         {?\n&7%time_label% %report_time% JST}"
-      title: "%status_color%%headline%{?　%action%}"
-      subtitle: "{?&f%primary_areas%}"
+      title: "%status_color%%headline%"
+      subtitle: "{?&f%screen_action% }{?&f%screen_area%}"
 
     jma_special_eq:
       message: "%status_color%気象庁 %headline%{?　%action%}{?\n&7発表 %report_time% JST}"
-      title: "%status_color%%headline%{?　%action%}"
-      subtitle: "{?&f%report_time% JST}"
+      title: "%status_color%%screen_title%"
+      subtitle: "{?&f%screen_subtitle%}"
 
     # Japan JMA EEW alert report
     jma_alert:
       # Set the chat message format
       message: "%status_color%緊急地震速報（%flag%）{? %type%}{? 第%num%報}\
+        {?\n&f警報対象地域 %all_warn_areas%}\
         {?\n&f最大予測震度 %shindo%}\
-        {?\n&f警報対象地域 %warn_areas%}\
         {?\n&e%region%}{?　&fマグニチュード &e%mag%}{?　&f深さ &e%depth%}\
         {?\n&f%origin_label%（JST） %origin_time%}\
         \n&f発表（JST） %report_time%"
       # Set the title message format
-      title: "%status_color%緊急地震速報（%flag%）{? %type%}"
+      title: "%status_color%%screen_title%"
       # Set the subtitle message format
-      subtitle: "{?&e%region%}{?　&f最大予測震度 %shindo%}"
+      subtitle: "{?&f%screen_subtitle%}"
 
     # Japan JMA EEW forecast report
     jma_forecast:
       message: "%status_color%緊急地震速報（%flag%）{? %type%}{? 第%num%報}\
+        {?\n&f予報対象地域 %all_forecast_areas%}\
         {?\n&f最大予測震度 %shindo%}\
-        {?\n&f予報対象地域 %forecast_areas%}\
         {?\n&e%region%}{?　&fマグニチュード &e%mag%}{?　&f深さ &e%depth%}\
         {?\n&f%origin_label%（JST） %origin_time%}\
         \n&f発表（JST） %report_time%"
-      title: "%status_color%緊急地震速報（%flag%）{? %type%}"
-      subtitle: "{?&e%region%}{?　&f最大予測震度 %shindo%}"
+      title: "%status_color%%screen_title%"
+      subtitle: "{?&f%screen_subtitle%}"
 
     # Sichuan EEW message
     sichuan:
@@ -126,8 +127,8 @@ notifications:
         {?\n&f震中 &e%region%}{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}\
         {?\n&f发震（UTC+8） %origin_time%}\
         \n&f发布（UTC+8） %report_time%"
-      title: "&c四川地震预警"
-      subtitle: "{?&e%region%}{?　&f预估最大烈度 %shindo%度}"
+      title: "&c%screen_title%{? %shindo%度}"
+      subtitle: "{?&e%region%}"
 
     # Fujian EEW message
     fujian:
@@ -135,8 +136,8 @@ notifications:
         {?\n&f震中 &e%region%}{?　&f预估震级 &e%mag%}\
         {?\n&f发震（UTC+8） %origin_time%}\
         \n&f发布（UTC+8） %report_time%"
-      title: "&c福建地震预警{? %type%}"
-      subtitle: "{?&e%region%}{?　&f预估震级 &e%mag%}"
+      title: "&c%screen_title%{? %type%}"
+      subtitle: "{?&e%region%}{? &fM%mag%}"
 
     # Taiwan CWA EEW message
     cwa:
@@ -145,8 +146,8 @@ notifications:
         {?\n&e%region%}{?　&f規模 &e%mag%}{?　&f深度 &e%depth%}\
         {?\n&f發震（UTC+8） %origin_time%}\
         \n&f發布（UTC+8） %report_time%"
-      title: "%status_color%中央氣象署 地震預警{? %type%}"
-      subtitle: "{?&e%region%}{?　&f預估最大震度 %shindo%}"
+      title: "%status_color%%screen_title%{? %type%}"
+      subtitle: "{?&e%region%}{? &f預估震度 %shindo%}"
 
     # China CENC EEW message
     cenc_eew:
@@ -155,8 +156,8 @@ notifications:
         {?\n&f震中 &e%region%}{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}\
         {?\n&f发震（UTC+8） %origin_time%}\
         \n&f发布（UTC+8） %report_time%"
-      title: "&c中国地震台网地震预警"
-      subtitle: "{?&e%region%}{?　&f预估最大烈度 %shindo%度}"
+      title: "&c%screen_title%{? %shindo%度}"
+      subtitle: "{?&e%region%}"
 
     # Chongqing EEW message
     chongqing:
@@ -165,8 +166,8 @@ notifications:
         {?\n&f震中 &e%region%}{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}\
         {?\n&f发震（UTC+8） %origin_time%}\
         \n&f发布（UTC+8） %report_time%"
-      title: "&c重庆地震预警"
-      subtitle: "{?&e%region%}{?　&f预估最大烈度 %shindo%度}"
+      title: "&c%screen_title%{? %shindo%度}"
+      subtitle: "{?&e%region%}"
 
     # Japan JMA earthquake report
     jma_eqlist:

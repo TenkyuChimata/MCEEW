@@ -10,8 +10,8 @@ import jp.wolfx.mceew.notification.NotificationSource;
 /** A short player-facing bulletin plus optional literal official fields for custom templates. */
 public final class JmaBulletin {
     private static final List<String> FIELDS = List.of("source_label", "time_label", "headline", "action", "status_color",
-            "product", "report_id", "report_time", "report_title", "event_ids", "areas", "changes",
-            "primary_areas", "first_wave", "forecast_height", "observed", "estimated",
+            "screen_title", "screen_subtitle", "product", "report_id", "report_time", "report_title", "event_ids",
+            "areas", "all_areas", "changes", "primary_areas", "screen_area", "screen_action", "first_wave", "forecast_height", "observed", "estimated",
             "observed_first_wave", "estimated_first_wave", "station", "reason",
             "valid_until", "official_until", "comment", "kind", "code", "label", "text", "notice", "next", "appendix");
     private final NotificationSource source;
@@ -55,10 +55,12 @@ public final class JmaBulletin {
         if (source == NotificationSource.JMA_TSUNAMI) {
             example = new Builder(source, "津波警報", "発表", "§c")
                     .put("product", "VTSE41").put("areas", "テスト沿岸").put("primary_areas", "テスト沿岸")
-                    .put("forecast_height", "テスト沿岸 ３ｍ");
+                    .put("screen_action", "発表").put("screen_area", "テスト沿岸").put("forecast_height", "テスト沿岸 ３ｍ");
         } else if (source == NotificationSource.JMA_SPECIAL_EQ) {
+            // Leave room on both screen lines for the mandatory test prefix.
             example = new Builder(source, "南海トラフ地震臨時情報（巨大地震注意）", "発表", "§6")
-                    .put("product", "VYSE50").put("kind", "南海トラフ地震臨時情報").put("label", "巨大地震注意");
+                    .put("product", "VYSE50").put("kind", "南海トラフ地震臨時情報").put("label", "巨大地震注意")
+                    .put("screen_title", "臨時情報").put("screen_subtitle", "南海トラフ　巨大地震注意");
         } else {
             throw new IllegalArgumentException("Unknown JMA bulletin source: " + source);
         }

@@ -74,6 +74,10 @@ final class TsunamiSnapshot {
             color = "§7";
         }
         JmaBulletin.Builder notice = new JmaBulletin.Builder(NotificationSource.JMA_TSUNAMI, title, action, color);
+        String screenAction = action;
+        if ("最高区分を引き上げ".equals(action)) screenAction = "引き上げ";
+        if ("最高区分を引き下げ".equals(action)) screenAction = "引き下げ";
+        notice.put("screen_action", screenAction);
         if (state.unavailable()) notice.put("source_label", "MCEEW").put("time_label", "最終電文");
         if (state == State.EXPIRED) notice.put("time_label", "対象電文の発表");
         if (report != null) report.identify(notice, pattern);

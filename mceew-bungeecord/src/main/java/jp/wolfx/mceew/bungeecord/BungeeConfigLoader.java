@@ -475,7 +475,7 @@ final class BungeeConfigLoader {
             String path
     ) throws BungeeConfigException {
         Object value = user.containsKey(key) ? user.get(key) : bundled.get(key);
-        if (PreviousMessageDefaults.matches(path, value)) value = bundled.get(key);
+        if (PreviousMessageDefaults.matches("bungeecord." + path, value)) value = bundled.get(key);
         if (!(value instanceof String)) {
             throw new BungeeConfigException(path + " must be a string");
         }

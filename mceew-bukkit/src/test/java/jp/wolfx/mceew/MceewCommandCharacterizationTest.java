@@ -32,6 +32,29 @@ class MceewCommandCharacterizationTest {
     Path temporaryDirectory;
 
     @Test
+    void specialTestCommandMarksBothCompactScreenLinesAndKeepsTheFullChatHeadline() {
+        MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
+        CommandSender admin = MceewCharacterizationSupport.sender(true, new ArrayList<>());
+        assertTrue(command(harness, admin, "test", "special"));
+        assertEquals("§b【テスト】§r§6臨時情報", harness.player.titles.get(0).title);
+        assertEquals("§b【テスト】§r§f南海トラフ　巨大地震注意", harness.player.titles.get(0).subtitle);
+        assertTrue(harness.player.chat.get(0).contains("南海トラフ地震臨時情報（巨大地震注意）　発表"));
+        assertTrue(harness.player.chat.get(0).contains("2024-08-08 19:15:00 JST"));
+    }
+
+    @Test
+    void eachEewExampleMarksBothScreenLinesAndKeepsTheSourceInChat() {
+        for (String key : List.of("alert", "forecast", "sc", "fj", "cwa", "cenc", "cq")) {
+            var harness = MceewCharacterizationSupport.harness();
+            command(harness, MceewCharacterizationSupport.sender(true, new ArrayList<>()), "test", key);
+            String marker = key.equals("cwa") ? "【測試】" : List.of("alert", "forecast").contains(key) ? "【テスト】" : "【测试】";
+            assertTrue(harness.player.chat.get(0).contains(marker), key);
+            assertTrue(harness.player.titles.get(0).title.startsWith("§b" + marker + "§r"), key);
+            assertTrue(harness.player.titles.get(0).subtitle.startsWith("§b" + marker + "§r"), key);
+        }
+    }
+
+    @Test
     void jmaBulletinsUseIndependentGatesAndRetainReadOnlyHistoryAcrossReload() {
         MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness();
         harness.configuration.set("minimum_intensity.jma_eew", "7");

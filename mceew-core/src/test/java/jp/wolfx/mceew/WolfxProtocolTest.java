@@ -93,7 +93,11 @@ class WolfxProtocolTest {
         JmaEewEvent live = (JmaEewEvent) fresh(recordedReport("jma_eew"));
         assertTrue(live.isFinalReport());
         assertEquals("発生|3.7", render(live, "%origin_label%|%mag%"));
-        assertTrue(render(fresh(recordedReport("forecast_final")), "%warn_areas%").contains("ほか"));
+        JmaEewEvent finalReport = (JmaEewEvent) fresh(recordedReport("forecast_final"));
+        assertTrue(render(finalReport, "%warn_areas%").endsWith("ほか32地域"));
+        String all = render(finalReport, "%all_warn_areas%");
+        assertEquals(40, all.split("、").length);
+        assertTrue(all.endsWith("宮城県中部"));
     }
 
     @Test
