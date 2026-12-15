@@ -63,6 +63,8 @@ final class VelocityNotificationConfig {
 
     private final String timeFormat;
     private final VelocityChannelPolicy defaults;
+    private final int bossBarDurationSeconds;
+    private final int bossBarMaxPerPlayer;
     private final Map<NotificationSource, SourceSettings> sources;
     private final Map<String, ServerSettings> servers;
     private final VelocityTargetConfig targets;
@@ -70,12 +72,16 @@ final class VelocityNotificationConfig {
     VelocityNotificationConfig(
             String timeFormat,
             VelocityChannelPolicy defaults,
+            int bossBarDurationSeconds,
+            int bossBarMaxPerPlayer,
             Map<NotificationSource, SourceSettings> sources,
             Map<String, ServerSettings> servers,
             VelocityTargetConfig targets
     ) {
         this.timeFormat = timeFormat;
         this.defaults = defaults;
+        this.bossBarDurationSeconds = bossBarDurationSeconds;
+        this.bossBarMaxPerPlayer = bossBarMaxPerPlayer;
         Map<NotificationSource, SourceSettings> sourceCopy =
                 new EnumMap<>(NotificationSource.class);
         sourceCopy.putAll(sources);
@@ -86,6 +92,14 @@ final class VelocityNotificationConfig {
 
     String timeFormat() {
         return timeFormat;
+    }
+
+    int bossBarDurationSeconds() {
+        return bossBarDurationSeconds;
+    }
+
+    int bossBarMaxPerPlayer() {
+        return bossBarMaxPerPlayer;
     }
 
     SourceSettings source(NotificationSource source) {

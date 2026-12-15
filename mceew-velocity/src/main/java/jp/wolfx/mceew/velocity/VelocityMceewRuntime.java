@@ -1,5 +1,6 @@
 package jp.wolfx.mceew.velocity;
 
+import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -235,6 +236,13 @@ final class VelocityMceewRuntime implements AutoCloseable {
             return false;
         }
         return generation.notificationOrchestrator.dispatchTest(sourceKey);
+    }
+
+    void clearBossBars(Player player) {
+        ConfigGeneration generation = configGeneration.get();
+        if (generation != null && generation.notificationOrchestrator != null) {
+            generation.notificationOrchestrator.clearBossBars(player);
+        }
     }
 
     void start() {

@@ -1,16 +1,81 @@
 package jp.wolfx.mceew;
 
 import com.google.gson.JsonObject;
+import jp.wolfx.mceew.notification.NotificationSource;
+import jp.wolfx.mceew.testing.WolfxFixtures;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MceewFormattingCharacterizationTest {
+
+    @Test
+    void mixedTsunamiUpdatePrioritizesLevelChangesAndDeadlineWhileTheFullCommentRemainsOnRequest() {
+        var harness = MceewCharacterizationSupport.harness();
+        JsonObject frame = WolfxFixtures.recordedReport("jma_tsunami/warning", "jma_tsunami");
+        frame.addProperty("validUntil", Instant.now().plusSeconds(120).toString());
+        frame.getAsJsonObject("report").addProperty("validUntil", Instant.now().plusSeconds(3600).toString());
+        harness.route(frame.toString());
+        assertTrue(harness.player.chat.get(0).contains("ただちに避難してください。"));
+        frame.getAsJsonArray("areas").get(0).getAsJsonObject().addProperty("level", "advisory");
+        harness.route(frame.toString());
+        String chat = harness.player.chat.get(1);
+        assertEquals(8, chat.lines().count());
+        assertTrue(chat.contains("津波警報→津波注意報"));
+        assertTrue(chat.contains("公式期限"));
+        assertFalse(chat.contains("ただちに避難してください。"));
+        assertTrue(harness.runtime.bulletinInformation(NotificationSource.JMA_TSUNAMI, "")
+                .contains(frame.getAsJsonObject("comments").get("warning").getAsString()));
+    }
+
+    @Test
+    void longOfficialAreaListAndCommentFitTheDefaultChatWhileQueriesKeepTheComment() {
+        var harness = MceewCharacterizationSupport.harness();
+        JsonObject warning = WolfxFixtures.recordedReport("forecast_final");
+        warning.add("AnnouncedTime", freshJma().get("AnnouncedTime"));
+        harness.route(warning.toString());
+        String alert = harness.player.chat.get(0);
+        assertTrue(alert.contains("石川県能登、富山県西部 ほか38地域"));
+        assertEquals(8, alert.lines().count());
+
+        JsonObject list = WolfxFixtures.recordedReport("jma_eqlist");
+        harness.route(list.toString());
+        String comment = "震源の近傍で津波発生の可能性があります。\n" + "続報をお待ちください。".repeat(30);
+        list.addProperty("md5", "e".repeat(32));
+        list.getAsJsonObject("No1").addProperty("info", comment);
+        list.getAsJsonObject("No1").addProperty("max_lpgm", "0");
+        harness.route(list.toString());
+        String summary = harness.player.chat.get(1);
+        assertEquals(8, summary.lines().count());
+        assertTrue(summary.contains("震源の近傍で津波発生の可能性があります。"));
+        assertTrue(summary.endsWith("/eew info jma"));
+        assertTrue(harness.runtime.earthquakeInfo(false).endsWith(comment.trim()));
+    }
+
+    @Test
+    void sparseForecastKeepsDepthSeparateAndDoesNotDisplayUnsupportedIntensityOrMissingFields() {
+        var harness = MceewCharacterizationSupport.harness();
+        JsonObject report = WolfxFixtures.recordedReport("forecast_update");
+        report.add("AnnouncedTime", freshJma().get("AnnouncedTime"));
+        for (String field : List.of("Hypocenter", "Magnitude", "Magunitude", "OriginTime", "Latitude")) {
+            report.remove(field);
+        }
+        report.addProperty("MaxIntensity", "unexpected");
+        harness.route(report.toString());
+        String chat = harness.player.chat.get(0);
+        assertTrue(chat.contains("静岡県西部\n§7深さ §f30km\n"));
+        for (String missing : List.of("座標", "マグニチュード", "発生", "最大予測震度", "unexpected", "不明", "\n\n")) {
+            assertFalse(chat.contains(missing), chat);
+        }
+        assertFalse(harness.player.titles.get(0).subtitle.contains("unexpected"));
+    }
 
     @Test
     void invalidReportTimeProducesNoNotification() {

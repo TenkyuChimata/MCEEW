@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  * Prepares config.yml before Bukkit exposes it to the plugin runtime.
  */
 final class ConfigManager {
-    static final int CURRENT_CONFIG_VERSION = 10;
+    static final int CURRENT_CONFIG_VERSION = 11;
     private static final String CONFIG_NAME = "config.yml";
     private static final String LEGACY_SOUND_DEFAULT = "BLOCK_NOTE_BLOCK_PLING";
     private static final String CURRENT_SOUND_DEFAULT = "block.note_block.pling";
@@ -74,10 +74,10 @@ final class ConfigManager {
 
     @FunctionalInterface
     private interface Migration {
-        boolean apply(YamlConfiguration configuration, Map<String, String> templateUpdates);
+        boolean apply(YamlConfiguration configuration);
     }
 
-    private static final Migration BUNDLED_DEFAULTS_ONLY = (config, defaults) -> false;
+    private static final Migration BUNDLED_DEFAULTS_ONLY = config -> false;
 
     enum Outcome {
         CREATED,
@@ -184,15 +184,16 @@ final class ConfigManager {
         this.defaultsProvider = Objects.requireNonNull(defaultsProvider, "defaultsProvider");
         this.logger = Objects.requireNonNull(logger, "logger");
         this.files = Objects.requireNonNull(files, "files");
-        migrations.put(1, (config, defaults) -> migrate1To2(config));
+        migrations.put(1, this::migrate1To2);
         migrations.put(2, BUNDLED_DEFAULTS_ONLY); // v3 message changes
         migrations.put(3, BUNDLED_DEFAULTS_ONLY); // v4 Fujian is a distinct source from CWA
-        migrations.put(4, (config, defaults) -> migrate4To5(config));
+        migrations.put(4, this::migrate4To5);
         migrations.put(5, BUNDLED_DEFAULTS_ONLY); // v6 CWA message change
-        migrations.put(6, (config, defaults) -> migrate6To7(config));
+        migrations.put(6, this::migrate6To7);
         migrations.put(7, BUNDLED_DEFAULTS_ONLY); // v8 CENC EEW
         migrations.put(8, BUNDLED_DEFAULTS_ONLY); // v9 Chongqing EEW
-        migrations.put(9, this::migrate9To10);
+        migrations.put(9, BUNDLED_DEFAULTS_ONLY); // v10 tsunami and special earthquake messages
+        migrations.put(10, BUNDLED_DEFAULTS_ONLY); // v11 boss bars and message changes
     }
 
     synchronized PrepareResult prepareConfig() throws ConfigPreparationException {
@@ -428,15 +429,18 @@ final class ConfigManager {
                                     int version, LegacyLayout legacyLayout) {
         // Match at the original path. A custom value copied during a rename may happen
         // to equal a released default at its destination.
-        Map<String, String> templateUpdates = new LinkedHashMap<>();
+        boolean changed = false;
         for (String path : defaults.getKeys(true)) {
-            if (PreviousMessageDefaults.matches(path, configuration.get(path, null))) {
-                templateUpdates.put(path, defaults.getString(path));
+            Object value = configuration.get(path, null);
+            if (version == 10 ? PreviousMessageDefaults.matches210(path, value)
+                    : PreviousMessageDefaults.matches(path, value)) {
+                configuration.set(path, defaults.getString(path));
+                changed = true;
             }
         }
-        boolean changed = legacyLayout != null && applyLegacyMigration(configuration, legacyLayout);
+        changed |= legacyLayout != null && applyLegacyMigration(configuration, legacyLayout);
         for (int from = version; from < CURRENT_CONFIG_VERSION; from++) {
-            changed |= migrations.get(from).apply(configuration, templateUpdates);
+            changed |= migrations.get(from).apply(configuration);
         }
         return changed;
     }
@@ -586,12 +590,6 @@ final class ConfigManager {
     private void warnLegacySoundFallback(String oldSound, String currentPath) {
         logger.warning("Could not migrate legacy sound '" + oldSound + "' for "
                 + currentPath + "; using the current default sound.");
-    }
-
-    private boolean migrate9To10(YamlConfiguration configuration, Map<String, String> templateUpdates) {
-        // Missing source switches, channels, sounds and messages are filled by repairFromDefaults.
-        templateUpdates.forEach(configuration::set);
-        return !templateUpdates.isEmpty();
     }
 
     private boolean copyIfAbsent(

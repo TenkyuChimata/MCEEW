@@ -12,7 +12,7 @@
     <name>MCEEW Parent</name>
 
     <properties>
-        <revision>2.10.0</revision>
+        <revision>2.11.0</revision>
         <gson.version>2.15.0</gson.version>
         <bstats.version>3.2.1</bstats.version>
         <snakeyaml.version>2.7</snakeyaml.version>

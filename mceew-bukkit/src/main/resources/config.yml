@@ -10,13 +10,21 @@
 ########################
 # Placeholders are source-specific. See docs/CONFIGURATION.md for the full table.
 # %region%, %lat%, %lon%, %mag%, %origin_time%, %event_id%: epicenter and event
-# %report_time%, %num%: issue time and warning number (CENC lists also have issue time)
+# %region_summary%, %coordinates%: compact region name and directional coordinates
+# %warning_id%: source ID on non-JMA early warnings (distinct from %event_id%)
+# %issued_time%, %report_time%: formatted and raw issue time for EEW and CENC reports
+# %num%: warning or tsunami observation report number
 # %depth%, %shindo%: depth with units and source-specific maximum intensity (except Fujian)
+# %depth_separator%: space after magnitude, or a newline for a standalone depth
 # %flag%, %type%: product or report status, including cancellations
 # %status_color%: EEW heading color, including JMA training and JMA/CWA cancellations
 # %origin_label%, %code_type%, %warn_areas%, %forecast_areas%, %intensity_change%: JMA EEW
+# %area_summary%: up to two names from the JMA warning or forecast and a count of the rest
 # %all_warn_areas%, %all_forecast_areas%: every named JMA warning or forecast area
 # %report_title%, %max_lpgm%, %info%: JMA report title, observed long-period class, comment
+# %info_summary%: compact JMA comment in chat, full text in /eew info jma
+# %other_levels%: other tsunami levels by area count. %target_time%: observation target time
+# %comment_summary%, %text_summary%, %notice_summary%, %next_summary%: bulletin excerpts
 # {?...%field%...} shows its text only when all its fields have a usable value.
 # Include the separator or newline inside, e.g. {?\n&f警報対象地域 %all_warn_areas%}.
 ########################
@@ -43,7 +51,7 @@ enable_cenceew: true
 # Enable Chongqing EEW broadcast
 enable_cq: true
 
-# Minimum shaking for automatic chat, console, titles and supported sounds.
+# Minimum shaking for automatic chat, console, titles, sounds and boss bars.
 # Set only the feeds you want to filter. Missing or null thresholds allow all levels.
 # Unknown intensity passes. Once an event qualifies, its accepted updates keep passing.
 # JMA and CWA each use 0, 1, 2, 3, 4, 5-, 5+, 6-, 6+, 7 (also 5弱, 5強, 6弱, 6強).
@@ -61,19 +69,28 @@ minimum_intensity:
 # Date-time format
 time_format: "yyyy-MM-dd HH:mm:ss"
 
+# Positive integers. Each accepted update restarts the display time.
+BossBar:
+  duration_seconds: 30
+  max_per_player: 3
+
 Action:
-  # Broadcast messages to chat
+  # Send EEW, tsunami and special earthquake notices to chat and console
   broadcast: true
+  # Send JMA and CENC earthquake reports to chat and console
+  list_broadcast: true
   # Broadcast messages to title
   title: true
   # Play alert sound
   alert: true
-  # Enable Japan JMA report broadcast
+  # Show estimated, observed or reference shaking when available
+  bossbar: true
+  # Enable Japan JMA earthquake reports (chat and boss bars)
   jma: true
-  # Enable China CENC report broadcast
+  # Enable China CENC earthquake reports (chat and boss bars)
   cenc: true
 
-  # Per-source channels also respect the global Action switches above.
+  # Per-source channels also respect broadcast, title and alert above.
   Tsunami:
     broadcast: true
     title: true
@@ -85,40 +102,57 @@ Action:
 
 Message:
   Tsunami:
-    broadcast: "%status_color%%source_label% %headline%{?　%action%}{?　&f%primary_areas%}\
-      {?\n&f変更 %changes%}\
-      {?\n&f予想される高さ %forecast_height%}{?\n&f第１波 %first_wave%}\
-      {?\n&f観測 %observed%}{?\n&f沿岸推定 %estimated%}\
-      {?\n&7%time_label% %report_time% JST}"
+    broadcast: "%status_color%%source_label% %headline%{?　%action%}{? &f第%num%報}\
+      {?\n&7対象 &f%primary_areas%}\
+      {?\n&7他の区域数 &f%other_levels%}\
+      {?\n&7変更 &e%changes%}\
+      {?\n&7予想される高さ &e%forecast_height%}\
+      {?\n&7第１波 &f%first_wave%}\
+      {?\n&7観測 &b%observed%}{?\n&7沿岸推定 &e%estimated%}\
+      {?\n&7気象庁 &f%comment_summary%}\
+      {?\n&7対象時刻 &f%target_time% JST}\
+      {?\n&7%time_label% &f%report_time% JST}\
+      {?\n&7公式期限 &f%official_until% JST}"
     title: "%status_color%%headline%"
     subtitle: "{?&f%screen_action% }{?&f%screen_area%}"
 
   SpecialEarthquake:
-    broadcast: "%status_color%気象庁 %headline%{?　%action%}{?\n&7発表 %report_time% JST}"
+    broadcast: "%status_color%気象庁 特別地震情報{?　%action%}\
+      \n%status_color%%headline%\
+      {?\n&7電文 &f%product%}{?　&7情報番号 &f%code%}\
+      {?\n&7補足 &e%notice_summary%}\
+      {?\n&f%text_summary%}\
+      {?\n&7次回 &f%next_summary%}\
+      {?\n&7発表 &f%report_time% JST}\
+      {?\n&7最新の発表 &b/eew info special %product%}"
     title: "%status_color%%screen_title%"
     subtitle: "{?&f%screen_subtitle%}"
 
   # Japan JMA EEW alert report
   Alert:
     # Set the chat message format
-    broadcast: "%status_color%緊急地震速報（%flag%）{? %type%}{? 第%num%報}\
-      {?\n&f警報対象地域 %all_warn_areas%}\
-      {?\n&f最大予測震度 %shindo%}\
-      {?\n&e%region%}{?　&fマグニチュード &e%mag%}{?　&f深さ &e%depth%}\
-      {?\n&f%origin_label%（JST） %origin_time%}\
-      \n&f発表（JST） %report_time%"
+    broadcast: "%status_color%緊急地震速報（%flag%）{? %type%}{? &f第%num%報}\
+      {?\n&f最大予測震度 %shindo%}{?　&e%intensity_change%}\
+      {?\n&6警報対象地域 &f%area_summary%}\
+      {?\n&e%region_summary%}\
+      {?\n&7マグニチュード &b%mag%}%depth_separator%{?&7深さ &f%depth%}\
+      {?\n&7座標 &f%coordinates%}\
+      {?\n&7%origin_label%（JST） &f%origin_time%}\
+      \n&7発表（JST） &f%issued_time%"
     # Set the title message format
     title: "%status_color%%screen_title%"
     # Set the subtitle message format
     subtitle: "{?&f%screen_subtitle%}"
   # Japan JMA EEW forecast report
   Forecast:
-    broadcast: "%status_color%緊急地震速報（%flag%）{? %type%}{? 第%num%報}\
-      {?\n&f予報対象地域 %all_forecast_areas%}\
-      {?\n&f最大予測震度 %shindo%}\
-      {?\n&e%region%}{?　&fマグニチュード &e%mag%}{?　&f深さ &e%depth%}\
-      {?\n&f%origin_label%（JST） %origin_time%}\
-      \n&f発表（JST） %report_time%"
+    broadcast: "%status_color%緊急地震速報（%flag%）{? %type%}{? &f第%num%報}\
+      {?\n&f最大予測震度 %shindo%}{?　&e%intensity_change%}\
+      {?\n&6予報対象地域 &f%area_summary%}\
+      {?\n&e%region_summary%}\
+      {?\n&7マグニチュード &b%mag%}%depth_separator%{?&7深さ &f%depth%}\
+      {?\n&7座標 &f%coordinates%}\
+      {?\n&7%origin_label%（JST） &f%origin_time%}\
+      \n&7発表（JST） &f%issued_time%"
     title: "%status_color%%screen_title%"
     subtitle: "{?&f%screen_subtitle%}"
   # Japan JMA earthquake report
@@ -126,58 +160,72 @@ Message:
     broadcast: "&b気象庁 %report_title%\
       {?\n&f最大震度（観測） %shindo%}\
       {?\n&f最大長周期地震動階級 &e%max_lpgm%}\
-      {?\n&e%region%}{?　&fマグニチュード &e%mag%}{?　&f深さ &e%depth%}\
-      {?\n&f時刻（JST） %origin_time%}\
-      {?\n&f気象庁コメント &e%info%}"
+      {?\n&e%region_summary%}\
+      {?\n&7マグニチュード &b%mag%}%depth_separator%{?&7深さ &f%depth%}\
+      {?\n&7座標 &f%coordinates%}\
+      {?\n&7時刻（JST） &f%origin_time%}\
+      {?\n&7気象庁コメント &e%info_summary%}"
   # China CENC report
   Cenc:
     broadcast: "&b中国地震台网 地震速报{?（%flag%）}\
-      {?\n&f震中 &e%region%}{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}\
       {?\n&f参考最大烈度 %shindo%度}\
-      {?\n&f发震（UTC+8） %origin_time%}\
-      {?\n&f发布（UTC+8） %report_time%}"
+      {?\n&7震中 &e%region_summary%}\
+      {?\n&7震级 &b%mag%}%depth_separator%{?&7深度 &f%depth%}\
+      {?\n&7坐标 &f%coordinates%}\
+      {?\n&7发震（UTC+8） &f%origin_time%}\
+      {?\n&7发布（UTC+8） &f%issued_time%}"
   # Sichuan EEW message
   Sichuan:
-    broadcast: "&c四川地震预警 第%num%报\
+    broadcast: "&c四川地震预警 &f第%num%报\
       {?\n&f预估最大烈度 %shindo%度}\
-      {?\n&f震中 &e%region%}{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}\
-      {?\n&f发震（UTC+8） %origin_time%}\
-      \n&f发布（UTC+8） %report_time%"
+      {?\n&7震中 &e%region_summary%}\
+      {?\n&7震级 &b%mag%}%depth_separator%{?&7深度 &f%depth%}\
+      {?\n&7坐标 &f%coordinates%}\
+      {?\n&7发震（UTC+8） &f%origin_time%}\
+      {?\n&7发布（UTC+8） &f%issued_time%}"
     title: "&c%screen_title%{? %shindo%度}"
     subtitle: "{?&e%region%}"
   # Fujian EEW message
   Fjea:
-    broadcast: "&c福建地震预警{? %type%} 第%num%报\
-      {?\n&f震中 &e%region%}{?　&f预估震级 &e%mag%}\
-      {?\n&f发震（UTC+8） %origin_time%}\
-      \n&f发布（UTC+8） %report_time%"
+    broadcast: "&c福建地震预警{? %type%} &f第%num%报{? &7ID %warning_id%}\
+      {?\n&7震中 &e%region_summary%}\
+      {?\n&7预估震级 &b%mag%}\
+      {?\n&7坐标 &f%coordinates%}\
+      {?\n&7发震（UTC+8） &f%origin_time%}\
+      {?\n&7发布（UTC+8） &f%issued_time%}"
     title: "&c%screen_title%{? %type%}"
     subtitle: "{?&e%region%}{? &fM%mag%}"
   # Taiwan CWA EEW message
   Cwa:
-    broadcast: "%status_color%中央氣象署 地震預警{? %type%}{? 第%num%報}\
+    broadcast: "%status_color%中央氣象署 地震預警{? %type%}{? &f第%num%報}{? &7ID %warning_id%}\
       {?\n&f預估最大震度 %shindo%}\
-      {?\n&e%region%}{?　&f規模 &e%mag%}{?　&f深度 &e%depth%}\
-      {?\n&f發震（UTC+8） %origin_time%}\
-      \n&f發布（UTC+8） %report_time%"
+      {?\n&e%region_summary%}\
+      {?\n&7規模 &b%mag%}%depth_separator%{?&7深度 &f%depth%}\
+      {?\n&7座標 &f%coordinates%}\
+      {?\n&7發震（UTC+8） &f%origin_time%}\
+      \n&7發布（UTC+8） &f%issued_time%"
     title: "%status_color%%screen_title%{? %type%}"
     subtitle: "{?&e%region%}{? &f預估震度 %shindo%}"
   # China CENC EEW message
   CencEEW:
-    broadcast: "&c中国地震台网地震预警 第%num%报\
+    broadcast: "&c中国地震台网地震预警 &f第%num%报\
       {?\n&f预估最大烈度 %shindo%度}\
-      {?\n&f震中 &e%region%}{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}\
-      {?\n&f发震（UTC+8） %origin_time%}\
-      \n&f发布（UTC+8） %report_time%"
+      {?\n&7震中 &e%region_summary%}\
+      {?\n&7震级 &b%mag%}%depth_separator%{?&7深度 &f%depth%}\
+      {?\n&7坐标 &f%coordinates%}\
+      {?\n&7发震（UTC+8） &f%origin_time%}\
+      {?\n&7发布（UTC+8） &f%issued_time%}"
     title: "&c%screen_title%{? %shindo%度}"
     subtitle: "{?&e%region%}"
   # Chongqing EEW message
   Chongqing:
-    broadcast: "&c重庆地震预警 第%num%报\
+    broadcast: "&c重庆地震预警 &f第%num%报\
       {?\n&f预估最大烈度 %shindo%度}\
-      {?\n&f震中 &e%region%}{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}\
-      {?\n&f发震（UTC+8） %origin_time%}\
-      \n&f发布（UTC+8） %report_time%"
+      {?\n&7震中 &e%region_summary%}\
+      {?\n&7震级 &b%mag%}%depth_separator%{?&7深度 &f%depth%}\
+      {?\n&7坐标 &f%coordinates%}\
+      {?\n&7发震（UTC+8） &f%origin_time%}\
+      {?\n&7发布（UTC+8） &f%issued_time%}"
     title: "&c%screen_title%{? %shindo%度}"
     subtitle: "{?&e%region%}"
 
@@ -230,4 +278,4 @@ Sound:
     pitch: 1.0
 
 # Do not change this value
-config-version: 10
+config-version: 11

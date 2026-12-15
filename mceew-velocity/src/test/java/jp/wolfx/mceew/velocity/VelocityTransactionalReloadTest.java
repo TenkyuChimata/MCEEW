@@ -15,6 +15,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
+import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import java.io.IOException;
@@ -89,6 +91,49 @@ class VelocityTransactionalReloadTest {
     }
 
     @Test
+    void activeBarsRespectFailedAndSuccessfulReloadSwitchDisconnectAndShutdown() {
+        String base = config(true, true, null, "all");
+        ReloadHarness harness = reloadHarness("bossbars", base);
+        var player = harness.environment.addPlayer("player", "lobby", Set.of());
+        var scheduler = harness.environment.scheduler();
+        var runtime = harness.runtime();
+        runtime.processApplicationMessage(freshFixture("sc_eew"));
+        scheduler.runImmediate();
+        assertEquals(1, player.bars().size());
+
+        List<MCEEWVelocity.ReloadOutcome> results = new ArrayList<>();
+        writeConfig(harness.dataDirectory, base + "notifications: {bossbar: {max_per_player: 0}}\n");
+        harness.plugin.requestReload(results::add);
+        scheduler.runImmediate();
+        assertEquals(List.of(MCEEWVelocity.ReloadOutcome.FAILED), results);
+        assertEquals(1, player.bars().size());
+        writeConfig(harness.dataDirectory, base);
+        harness.plugin.requestReload(results::add);
+        scheduler.runImmediate();
+        assertEquals(MCEEWVelocity.ReloadOutcome.SUCCESS, results.get(1));
+        assertTrue(player.bars().isEmpty());
+
+        runtime.processApplicationMessage(freshFixture("sc_eew"));
+        scheduler.runImmediate();
+        assertEquals(1, player.bars().size());
+        player.backend("survival");
+        harness.plugin.onServerSwitch(new ServerPostConnectEvent(player.player(),
+                harness.environment.proxy().getServer("lobby").orElseThrow()));
+        assertTrue(player.bars().isEmpty());
+
+        var other = harness.environment.addPlayer("other", "lobby", Set.of());
+        runtime.processApplicationMessage(freshFixture("cwa_eew"));
+        scheduler.runImmediate();
+        assertEquals(1, player.bars().size());
+        harness.plugin.onDisconnect(new DisconnectEvent(player.player(), DisconnectEvent.LoginStatus.SUCCESSFUL_LOGIN));
+        assertTrue(player.bars().isEmpty());
+        assertEquals(1, other.bars().size());
+        harness.plugin.onProxyShutdown(new ProxyShutdownEvent());
+        assertTrue(other.bars().isEmpty());
+        assertEquals(0, harness.plugin.delayScheduler().ownedTaskCount());
+    }
+
+    @Test
     void thresholdReloadAppliesToTheNextRevisionAndRejectsInvalidSettingsAtomically() {
         String base = config(true, true, "CUSTOM %num%", "all");
         ReloadHarness harness = reloadHarness("minimum", base + "minimum_intensity: {sc_eew: 7}\n");
@@ -99,6 +144,7 @@ class VelocityTransactionalReloadTest {
         assertTrue(player.messages().isEmpty());
         assertTrue(player.sounds().isEmpty());
         assertTrue(player.titles().isEmpty());
+        assertTrue(player.bars().isEmpty());
         assertTrue(harness.environment.consoleMessages().isEmpty());
 
         writeConfig(harness.dataDirectory, base + "minimum_intensity: {sc_eew: '5+'}\n");
@@ -113,6 +159,7 @@ class VelocityTransactionalReloadTest {
         harness.connector.attempt(0).message(report.toString());
         harness.environment.scheduler().runAll();
         assertEquals(List.of("CUSTOM 3"), legacy(player.messages()));
+        assertEquals(1, player.bars().size());
         assertEquals(1, player.titles().size());
         assertEquals(1, player.sounds().size());
         assertEquals(1, harness.environment.consoleMessages().size());

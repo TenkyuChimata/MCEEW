@@ -5,11 +5,14 @@ import static jp.wolfx.mceew.testing.WolfxFixtures.freshFixture;
 import static jp.wolfx.mceew.testing.WolfxFixtures.recordedReport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.velocitypowered.api.network.ProtocolVersion;
 import com.velocitypowered.api.permission.Tristate;
+import com.velocitypowered.api.scheduler.TaskStatus;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -19,9 +22,11 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import jp.wolfx.mceew.VelocityMessageProcessor;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.testing.TestWebSocketSupport;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
@@ -32,6 +37,115 @@ class VelocityNotificationOrchestrationTest {
     Path temporaryDirectory;
 
     @Test
+    void forecastBarUpdatesInPlaceAndWithdrawsWhenRecipientsOrTheReportChange() throws Exception {
+        RuntimeFixture fixture = runtimeFixture(true, """
+                platform_config_version: 1
+                global: {}
+                notifications:
+                  defaults: {broadcast: false, title: false, alert: false}
+                  bossbar: {duration_seconds: 12, max_per_player: 2}
+                targets:
+                  default: {mode: all}
+                  sources: {jma_alert: {mode: selected, servers: [lobby]}}
+                groups: {}
+                servers: {quiet: {notifications: {bossbar: false}}}
+                """);
+        var player = fixture.environment.addPlayer("allowed", "lobby", Set.of());
+        var quiet = fixture.environment.addPlayer("disabled", "quiet", Set.of());
+        var other = fixture.environment.addPlayer("other", "survival", Set.of());
+        var denied = fixture.environment.addPlayer("denied", "lobby", Map.of("mceew.notify.jma.alert", Tristate.FALSE));
+        var old = fixture.environment.addPlayer("legacy", "lobby", Set.of());
+        old.protocolVersion(ProtocolVersion.MINECRAFT_1_8);
+        var scheduler = fixture.environment.scheduler();
+        fixture.runtime.start();
+        String now = ZonedDateTime.now(ZoneId.of("Asia/Tokyo")).format(DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss"));
+        JsonObject first = recordedReport("forecast_first");
+        first.addProperty("AnnouncedTime", now);
+        fixture.connector.attempt(0).message(first.toString());
+        scheduler.runImmediate();
+        assertTrue(player.messages().isEmpty());
+        assertTrue(player.titles().isEmpty());
+        assertTrue(player.sounds().isEmpty());
+        assertTrue(fixture.environment.consoleMessages().isEmpty());
+        assertTrue(quiet.bars().isEmpty());
+        assertTrue(old.bars().isEmpty());
+        assertEquals(1, denied.bars().size());
+        assertEquals(1, other.bars().size());
+        assertEquals(1, player.bars().size());
+        BossBar bar = player.bars().get(0);
+        assertEquals(BossBar.Overlay.PROGRESS, bar.overlay());
+        assertEquals(3f / 9f, bar.progress());
+        assertEquals(BossBar.Color.BLUE, bar.color());
+        assertEquals(12, scheduler.lastDelay());
+        assertEquals(TimeUnit.SECONDS, scheduler.lastDelayUnit());
+        var expiry = scheduler.tasks().stream().filter(t -> t.delay() == 12).findFirst().orElseThrow();
+
+        JsonObject next = recordedReport("forecast_update");
+        next.addProperty("AnnouncedTime", now);
+        next.addProperty("isWarn", true);
+        next.addProperty("isFinal", true);
+        fixture.connector.attempt(0).message(next.toString());
+        scheduler.runImmediate();
+        assertEquals(TaskStatus.CANCELLED, expiry.status());
+        assertTrue(other.bars().isEmpty());
+        assertTrue(denied.bars().isEmpty());
+        assertEquals(1, player.bars().size());
+        assertSame(bar, player.bars().get(0));
+        assertEquals(4f / 9f, bar.progress());
+        assertEquals(BossBar.Color.GREEN, bar.color());
+        String title = PlainTextComponentSerializer.plainText().serialize(bar.name());
+        assertTrue(title.contains("警報") && title.contains("最終報"));
+
+        next.addProperty("isCancel", true);
+        fixture.connector.attempt(0).message(next.toString());
+        scheduler.runImmediate();
+        assertTrue(player.bars().isEmpty());
+    }
+
+    @Test
+    void backendChangeDuringDeliveryCannotRecreateABarOnAnExcludedServer() throws Exception {
+        RuntimeFixture fixture = runtimeFixture(true, """
+                platform_config_version: 1
+                global: {}
+                targets: {default: {mode: selected, servers: [lobby]}, sources: {}}
+                groups: {}
+                servers: {}
+                """);
+        var player = fixture.environment.addPlayer("player", "lobby", Set.of());
+        fixture.runtime.start();
+        player.afterNextMessage(() -> {
+            player.backend("survival");
+            fixture.runtime.clearBossBars(player.player());
+        });
+        fixture.connector.attempt(0).message(freshFixture("sc_eew"));
+        fixture.environment.scheduler().runImmediate();
+        assertEquals(1, player.messages().size());
+        assertTrue(player.bars().isEmpty());
+    }
+
+    @Test
+    void changedListsCanUseOnlyBossBarsAndExpireWithoutFurtherReports() throws Exception {
+        RuntimeFixture fixture = runtimeFixture(false, eqlistConfig(false, false));
+        var player = fixture.environment.addPlayer("player", "lobby", Set.of());
+        fixture.runtime.start();
+        sendFirstUnchangedChanged(fixture, "jma_eqlist", 'c');
+        sendFirstUnchangedChanged(fixture, "cenc_eqlist", 'd');
+        var scheduler = fixture.environment.scheduler();
+        scheduler.runImmediate();
+        assertTrue(player.messages().isEmpty());
+        assertTrue(fixture.environment.consoleMessages().isEmpty());
+        assertEquals(2, player.bars().size());
+        var plain = PlainTextComponentSerializer.plainText();
+        assertTrue(plain.serialize(player.bars().get(0).name()).contains("観測"));
+        assertEquals(1f, player.bars().get(0).progress());
+        assertTrue(plain.serialize(player.bars().get(1).name()).contains("参考"));
+        assertEquals(.5f, player.bars().get(1).progress());
+        assertEquals(30, scheduler.lastDelay());
+        scheduler.runAll();
+        assertTrue(player.bars().isEmpty());
+    }
+
+    @Test
     void specialReportsUseTheirOwnTargetPermissionsAndBackendSoundOverride() throws Exception {
         String yaml = "platform_config_version: 1\nglobal: {sources: {enable_jp: false}}\n"
                 + "minimum_intensity: {jma_eew: 7}\n"
@@ -39,6 +153,7 @@ class VelocityNotificationOrchestrationTest {
                 + "groups: {coast: [lobby]}\nservers: {lobby: {sources: {jma_special_eq: {alert: false}}}}\n";
         RuntimeFixture fixture = runtimeFixture(true, yaml);
         var lobby = fixture.environment.addPlayer("lobby-player", "lobby", Set.of());
+        var later = fixture.environment.addPlayer("later", "lobby", Set.of());
         var muted = fixture.environment.addPlayer("muted-player", "lobby", Map.of("mceew.notify.jma.special", Tristate.FALSE));
         var other = fixture.environment.addPlayer("other-player", "survival", Set.of());
         fixture.runtime.start();
@@ -53,6 +168,8 @@ class VelocityNotificationOrchestrationTest {
         report.remove("issuedAt");
         report.addProperty("title", "北海道・三陸沖後発地震注意情報");
         report.remove("label");
+        // Revoking the session invalidates the bulletin before the next recipient.
+        lobby.afterNextMessage(() -> fixture.runtime.messageProcessor().connectionChanged(false));
         fixture.connector.attempt(0).message(frame.toString());
         fixture.connector.attempt(0).message(frame.toString());
         fixture.environment.scheduler().runAll();
@@ -61,8 +178,11 @@ class VelocityNotificationOrchestrationTest {
         var plain = PlainTextComponentSerializer.plainText();
         assertEquals("後発地震注意情報", plain.serialize(lobby.titles().get(0).title()));
         assertEquals("北海道・三陸沖", plain.serialize(lobby.titles().get(0).subtitle()));
-        assertTrue(plain.serialize(lobby.messages().get(0)).contains("北海道・三陸沖後発地震注意情報　発表"));
+        assertTrue(plain.serialize(lobby.messages().get(0)).contains("特別地震情報　発表\n北海道・三陸沖後発地震注意情報"));
         assertTrue(lobby.sounds().isEmpty());
+        assertTrue(lobby.bars().isEmpty());
+        assertTrue(later.messages().isEmpty());
+        assertTrue(later.titles().isEmpty());
         assertTrue(muted.messages().isEmpty());
         assertTrue(other.messages().isEmpty());
         assertEquals(1, fixture.environment.consoleMessages().size());
@@ -94,6 +214,7 @@ class VelocityNotificationOrchestrationTest {
         assertEquals(6, player.messages().size());
         assertEquals(6, player.titles().size());
         assertEquals(6, player.sounds().size());
+        assertEquals(3, player.bars().size());
         assertEquals(6, fixture.environment.consoleMessages().size());
     }
 
@@ -147,7 +268,7 @@ class VelocityNotificationOrchestrationTest {
         assertTrue(level.contains("検知（JST）"));
         assertFalse(level.contains("発生"));
         assertFalse(level.contains("10km"));
-        assertEquals("緊急地震速報（予報） 取消 第2報\n上川地方南部\n発表（JST） " + now,
+        assertEquals("緊急地震速報（予報） 取消 第2報\n上川地方南部\n発表（JST） " + now.replace('/', '-'),
                 plain.serialize(player.messages().get(3)));
         assertEquals("緊急地震速報 取消", plain.serialize(player.titles().get(3).title()));
         assertEquals("予報 上川地方南部", plain.serialize(player.titles().get(3).subtitle()));
@@ -218,6 +339,7 @@ class VelocityNotificationOrchestrationTest {
 
         assertTrue(player.messages().isEmpty());
         assertEquals(2, fixture.environment.consoleMessages().size());
+        assertTrue(player.bars().isEmpty());
         assertEquals("更新震央", fixture.runtime.messageProcessor()
                 .latestJmaEarthquakeList().orElseThrow().render("%region%"));
         assertEquals("更新地区", fixture.runtime.messageProcessor()

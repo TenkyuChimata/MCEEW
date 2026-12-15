@@ -75,7 +75,7 @@ class VelocityConfigLoaderTest {
         assertTrue(jma.contains("{?\n§f最大長周期地震動階級 §e%max_lpgm%}"));
         String cenc = notifications.source(NotificationSource.CENC_EARTHQUAKE_LIST).earthquakeListTemplate();
         assertTrue(cenc.startsWith("§b中国地震台网 地震速报"));
-        assertTrue(cenc.contains("{?\n§f发布（UTC+8） %report_time%}"));
+        assertTrue(cenc.contains("{?\n§7发布（UTC+8） §f%issued_time%}"));
     }
 
     @Test
@@ -211,9 +211,67 @@ class VelocityConfigLoaderTest {
         assertTrue(policy.chat());
         assertTrue(policy.title());
         assertTrue(policy.sound());
+        assertTrue(policy.bossBar());
+        assertEquals(30, snapshot.notificationConfig().bossBarDurationSeconds());
+        assertEquals(3, snapshot.notificationConfig().bossBarMaxPerPlayer());
         assertEquals("yyyy-MM-dd HH:mm:ss",
                 snapshot.notificationConfig().timeFormat());
         assertArrayEquals(original, Files.readAllBytes(config));
+    }
+
+    @Test
+    void bossBarSettingsRespectChannelInheritanceAndListOverrides() throws Exception {
+        String content = validConfig("all").replace("servers: {}", """
+                notifications:
+                  defaults: {bossbar: false}
+                  bossbar: {duration_seconds: 15, max_per_player: 2}
+                  sources:
+                    jma_alert: {channels: {bossbar: true}}
+                    cenc_eqlist: {broadcast: false, bossbar: true}
+                servers:
+                  lobby:
+                    notifications: {bossbar: false}
+                    sources: {jma_alert: {bossbar: true}}
+                """);
+        VelocityNotificationConfig settings = new VelocityConfigLoader(
+                writeConfig(content.getBytes(StandardCharsets.UTF_8)).getParent()).load().notificationConfig();
+        assertEquals(15, settings.bossBarDurationSeconds());
+        assertEquals(2, settings.bossBarMaxPerPlayer());
+        assertFalse(settings.proxyChannels(NotificationSource.JMA_FORECAST).bossBar());
+        assertTrue(settings.proxyChannels(NotificationSource.JMA_ALERT).bossBar());
+        assertTrue(settings.playerChannels(NotificationSource.JMA_ALERT, "lobby").bossBar());
+        assertTrue(settings.proxyChannels(NotificationSource.CENC_EARTHQUAKE_LIST).bossBar());
+        assertFalse(settings.proxyChannels(NotificationSource.CENC_EARTHQUAKE_LIST).chat());
+        assertFalse(settings.playerChannels(NotificationSource.CENC_EARTHQUAKE_LIST, "lobby").bossBar());
+    }
+
+    @Test
+    void invalidBossBarSettingsAreRejectedWithoutRewriting() throws IOException {
+        for (String key : Set.of("duration_seconds", "max_per_player")) {
+            for (String value : Set.of("0", "-1", "1.5", "'1'")) {
+                String content = validConfig("all") + "notifications:\n  bossbar: {" + key + ": " + value + "}\n";
+                Path file = writeConfig(content.getBytes(StandardCharsets.UTF_8));
+                VelocityConfigException error = assertThrows(VelocityConfigException.class,
+                        () -> new VelocityConfigLoader(file.getParent()).load());
+                assertTrue(error.getMessage().contains("notifications.bossbar." + key));
+                assertEquals(content, Files.readString(file));
+            }
+        }
+    }
+
+    @Test
+    void v210ListDefaultsUpgradeInMemoryAndPreserveOtherTemplates() throws Exception {
+        String yaml = validConfig("all") + "notifications:\n  sources:\n    cenc_eqlist:\n"
+                + "      message: \"&b中国地震台网 地震速报{?（%flag%）}{?\\n&f震中 &e%region%}"
+                + "{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}{?\\n&f参考最大烈度 %shindo%度}"
+                + "{?\\n&f发震（UTC+8） %origin_time%}{?\\n&f发布（UTC+8） %report_time%}\"\n"
+                + "    jma_eqlist: {message: ' custom %region% '}\n";
+        Path file = writeConfig(yaml.getBytes(StandardCharsets.UTF_8));
+        var settings = new VelocityConfigLoader(file.getParent()).load().notificationConfig();
+        assertTrue(settings.source(NotificationSource.CENC_EARTHQUAKE_LIST).earthquakeListTemplate()
+                .contains("%coordinates%"));
+        assertEquals(" custom %region% ", settings.source(NotificationSource.JMA_EARTHQUAKE_LIST).earthquakeListTemplate());
+        assertEquals(yaml, Files.readString(file));
     }
 
     @Test
@@ -282,10 +340,10 @@ class VelocityConfigLoaderTest {
                 snapshot.notificationConfig().source(NotificationSource.JMA_ALERT).profile(),
                 snapshot.notificationConfig().source(NotificationSource.JMA_FORECAST).profile());
 
-        assertEquals("§c緊急地震速報（警報） 最終報 第7報\n"
+        assertEquals("§c緊急地震速報（警報） 最終報 §f第7報\n"
                         + "§f最大予測震度 §c6弱\n"
-                        + "§eRegion　§fマグニチュード §e6.0　§f深さ §e10km\n"
-                        + "§f発生（JST） origin\n§f発表（JST） report",
+                        + "§eRegion\n§7マグニチュード §b6.0　§7深さ §f10km\n§7座標 §f35.0°N 139.0°E\n"
+                        + "§7発生（JST） §forigin\n§7発表（JST） §freport",
                 intent.getChat().render());
         assertEquals("§c緊急地震速報 警報", intent.getTitle().renderTitle());
     }

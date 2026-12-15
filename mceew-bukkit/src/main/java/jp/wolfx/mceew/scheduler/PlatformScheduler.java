@@ -26,6 +26,8 @@ public interface PlatformScheduler {
 
     TaskHandle runAsyncDelayed(Runnable task, long delay, TimeUnit unit);
 
+    TaskHandle runPlayerDelayed(Player player, Runnable task, long ticks);
+
     void runGlobal(Runnable task);
 
     void forEachPlayer(Consumer<Player> action);

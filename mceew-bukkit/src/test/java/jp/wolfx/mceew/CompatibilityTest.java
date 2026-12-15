@@ -62,5 +62,7 @@ class CompatibilityTest {
         global.getMethod("execute", Plugin.class, Runnable.class);
         global.getMethod("cancelTasks", Plugin.class);
         assertEquals(task, entity.getMethod("run", Plugin.class, Consumer.class, Runnable.class).getReturnType());
+        assertEquals(task, entity.getMethod("runDelayed", Plugin.class, Consumer.class,
+                Runnable.class, long.class).getReturnType());
     }
 }

@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HistoricalConfigMigrationTest {
     private static final String RELEASE_2_9_2 = "v9-v2.9.2.yml";
+    private static final String RELEASE_2_10_0 = "v10-v2.10.0.yml";
     private static final List<HistoricalCase> HISTORICAL_CONFIGS = List.of(
             historical("legacy-flat", "v1.1.0", "legacy-flat-v1.1.0.yml", null,
                     "1666464405938be221f4c760df84bdd728679f9f623d0126a06aafa0a7252c8d",
@@ -115,28 +116,61 @@ class HistoricalConfigMigrationTest {
     Path temporaryDirectory;
 
     @Test
-    void original292UpgradesDirectlyToEveryBundled210Setting() throws Exception {
-        TestContext context = context("release-2.9.2");
-        byte[] original = resourceBytes(RELEASE_2_9_2);
-        assertEquals("bcc4a39f6689757861b5cbdfc0bacdd0de8f0e4f238bf3cf798640f062cffaec",
-                toHex(MessageDigest.getInstance("SHA-256").digest(original)));
+    void releasedDefaultsUpgradeDirectlyToEveryBundledSetting() throws Exception {
+        assertReleaseMigration(RELEASE_2_10_0, 10, "7e6a9ccfa962c95df7293772fb5d603508ce0c5b9474af91213ef1cc5e923163");
+        assertReleaseMigration(RELEASE_2_9_2, 9, "bcc4a39f6689757861b5cbdfc0bacdd0de8f0e4f238bf3cf798640f062cffaec");
+    }
+
+    private void assertReleaseMigration(String release, int version, String digest) throws Exception {
+        TestContext context = context(release);
+        byte[] original = resourceBytes(release);
+        assertEquals(digest, toHex(MessageDigest.getInstance("SHA-256").digest(original)));
         writeBytes(context.configPath, original);
 
         ConfigManager.PrepareResult result = context.manager.prepareConfig();
         assertEquals(ConfigManager.Outcome.UPGRADED, result.outcome());
-        assertEquals(9, result.originalVersion());
-        assertEquals(expectedBackup(context, 9), result.backup());
+        assertEquals(version, result.originalVersion());
+        assertEquals(expectedBackup(context, version), result.backup());
         assertArrayEquals(original, Files.readAllBytes(result.backup()));
         String upgraded = Files.readString(context.configPath);
         // Read the on-disk null threshold keys too. Bukkit omits them from getKeys().
         Map<?, ?> bundled = new Yaml().load(new String(defaultBytes(), StandardCharsets.UTF_8));
-        assertEquals(10, bundled.get("config-version"));
+        assertEquals(11, bundled.get("config-version"));
         Map<?, ?> saved = new Yaml().load(upgraded);
         assertEquals(bundled, saved);
 
         assertEquals(ConfigManager.Outcome.UNCHANGED, context.manager.prepareConfig().outcome());
         assertEquals(upgraded, Files.readString(context.configPath));
         assertArrayEquals(original, Files.readAllBytes(result.backup()));
+        assertEquals(1, backupCount(context.dataDirectory));
+    }
+
+    @Test
+    void v10KeepsCustomizedTemplatesEvenWhenAnOlderReleaseUsedThemAsDefaults() throws Exception {
+        TestContext context = context("custom-2.10.0");
+        YamlConfiguration config = loadResource(RELEASE_2_10_0);
+        YamlConfiguration older = loadResource(RELEASE_2_9_2);
+        Map<String, Object> custom = Map.of(
+                "Message.Alert.title", older.getString("Message.Alert.title"),
+                "Message.Tsunami.broadcast", config.getString("Message.Tsunami.broadcast") + " ",
+                "Message.Fjea.broadcast", "M%mag% %region%",
+                "Action.broadcast", false,
+                "Action.cenc", false,
+                "Action.title", false,
+                "minimum_intensity.sc_eew", 5,
+                "time_format", older.getString("time_format"),
+                "Sound.Alert.type", "custom:alert");
+        custom.forEach(config::set);
+        writeBytes(context.configPath, config.saveToString().getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(ConfigManager.Outcome.UPGRADED, context.manager.prepareConfig().outcome());
+        YamlConfiguration upgraded = load(context.configPath);
+        custom.forEach((key, value) -> assertEquals(value, upgraded.get(key), key));
+        assertEquals(loadDefaults().get("Message.Alert.broadcast"), upgraded.get("Message.Alert.broadcast"));
+        assertTrue(upgraded.getBoolean("Action.bossbar"));
+        assertTrue(upgraded.getBoolean("Action.list_broadcast"));
+        assertTrue(upgraded.getBoolean("Action.jma"));
+        assertEquals(ConfigManager.Outcome.UNCHANGED, context.manager.prepareConfig().outcome());
         assertEquals(1, backupCount(context.dataDirectory));
     }
 

@@ -60,6 +60,9 @@ class BungeeConfigLoaderTest {
         assertFalse(bundled.lines()
                 .map(String::trim)
                 .anyMatch(line -> line.startsWith("sound:")));
+        assertFalse(bundled.lines()
+                .map(String::trim)
+                .anyMatch(line -> line.startsWith("bossbar:")));
     }
 
     @Test
@@ -207,6 +210,12 @@ class BungeeConfigLoaderTest {
     }
 
     @Test
+    void velocityBossBarSettingsAreRejectedClearly() throws Exception {
+        write(minimalConfig("all") + "notifications:\n  defaults:\n    bossbar: true\n");
+        assertErrorContains("notifications.defaults.bossbar is not supported");
+    }
+
+    @Test
     void velocitySoundObjectIsRejectedClearly() throws Exception {
         write(minimalConfig("all")
                 + "notifications:\n  sources:\n    jma_alert:\n      sound:\n"
@@ -250,6 +259,20 @@ class BungeeConfigLoaderTest {
         assertNotNull(config.notificationSources().get(NotificationSource.JMA_ALERT).title());
         assertTrue(config.notificationSources().get(NotificationSource.CENC_EARTHQUAKE_LIST)
                 .message().startsWith("&b中国地震台网"));
+    }
+
+    @Test
+    void v210ListDefaultsUpgradeInMemoryAndPreserveOtherTemplates() throws Exception {
+        String yaml = minimalConfig("all") + "notifications:\n  sources:\n    cenc_eqlist:\n"
+                + "      message: \"&b中国地震台网 地震速报{?（%flag%）}{?\\n&f震中 &e%region%}"
+                + "{?　&f震级 &e%mag%}{?　&f深度 &e%depth%}{?\\n&f参考最大烈度 %shindo%度}"
+                + "{?\\n&f发震（UTC+8） %origin_time%}{?\\n&f发布（UTC+8） %report_time%}\"\n"
+                + "    jma_eqlist: {message: ' custom %region% '}\n";
+        write(yaml);
+        BungeeConfigSnapshot settings = loader().loadSnapshot();
+        assertTrue(settings.source(NotificationSource.CENC_EARTHQUAKE_LIST).message().contains("%coordinates%"));
+        assertEquals(" custom %region% ", settings.source(NotificationSource.JMA_EARTHQUAKE_LIST).message());
+        assertEquals(yaml, Files.readString(temporaryDirectory.resolve("config.yml")));
     }
 
     @Test

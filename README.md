@@ -10,7 +10,9 @@ across a proxy network.
 - **Earthquake information** from JMA and CENC. Players can read reports in chat or look up the latest one, including JMA's observed shaking and CENC's automatic or reviewed determination.
 - **JMA tsunami information** with warnings, advisories, area changes and observations. **JMA special earthquake information** covers Nankai Trough and Hokkaido–Sanriku bulletins.
 - **Minimum intensity** for seven feeds. Choose the minimum predicted, observed or reference intensity for each feed that supplies it. All thresholds are off by default.
-- **Configurable delivery** through chat, titles and supported sounds. Control who receives alerts with player permissions and, on proxies, backend servers or groups.
+- **Compact chat** puts the source, status and maximum shaking first. Typical reports use six to eight lines, with directional coordinates, local times and a short summary of affected areas or official comments when available.
+- **Boss bars** on Spigot, Paper, Folia and Velocity show maximum predicted, observed or reference shaking. Each update refreshes the same bar. The defaults are 30 seconds and up to three bars per player.
+- **Delivery controls** for chat, titles, sounds and boss bars. All supported channels start enabled. Use permissions and, on proxies, backend servers or groups to choose recipients.
 
 In-game notifications depend on the upstream feed and the server connection.
 For emergency decisions, follow official warnings and local evacuation instructions.
@@ -23,13 +25,13 @@ Choose the JAR for the host that will send notifications.
 
 | Platform | Release JAR | Java | Available channels |
 | --- | --- | --- | --- |
-| Spigot or Paper 1.13.2+, Folia 1.19.4+ | `MCEEW-2.10.0.jar` | 11+ for the plugin | Chat, title, sound |
-| Velocity 3.4.x, 3.5.x or 4.x | `MCEEW-Velocity-2.10.0.jar` | 17+ for 3.4.x, 21+ for 3.5.x, 25+ for 4.x | Chat, title, sound |
-| BungeeCord or the final Waterfall 1.21 release | `MCEEW-BungeeCord-2.10.0.jar` | 11+ for the plugin | Chat, title |
+| Spigot or Paper 1.13.2+, Folia 1.19.4+ | `MCEEW-2.11.0.jar` | 11+ for the plugin | Chat, title, sound, boss bar |
+| Velocity 3.4.x, 3.5.x or 4.x | `MCEEW-Velocity-2.11.0.jar` | 17+ for 3.4.x, 21+ for 3.5.x, 25+ for 4.x | Chat, title, sound, boss bar |
+| BungeeCord or the final Waterfall 1.21 release | `MCEEW-BungeeCord-2.11.0.jar` | 11+ for the plugin | Chat, title |
 
 Use the Java version required by your server or proxy if it is higher. Velocity
-sound requires a player connected to a backend with a Minecraft Java client
-running 1.19.3 or newer.
+boss bars require Java Edition 1.9 or newer. Velocity sound requires Java Edition
+1.19.3 or newer and a connection to a backend server.
 
 ## Installation and upgrade
 
@@ -37,11 +39,14 @@ running 1.19.3 or newer.
 2. Start the host. The configuration file is `plugins/MCEEW/config.yml` on Bukkit and BungeeCord/Waterfall, or `plugins/mceew/config.yml` on Velocity.
 3. Choose your sources and notification settings, then run `/eew reload`. Use `/eew info jma` to read the latest report or `/eew test alert` to send players a marked example.
 
-When upgrading from 2.9.2, Bukkit saves the original configuration as
-`config.yml.v9.bak` and migrates it from version 9 to 10. Velocity and
-BungeeCord/Waterfall keep configuration version 1 and load the new defaults
-without rewriting the file. Custom message templates are preserved.
-[Configuration and upgrade guide](docs/CONFIGURATION.md)
+**Upgrading from 2.10.0.** Bukkit saves `config.yml.v10.bak` and migrates
+the file from version 10 to 11. Velocity and BungeeCord/Waterfall keep version 1
+and apply new defaults without rewriting the file. Custom templates are preserved.
+
+Boss bars are enabled on upgrade, including when chat is muted. To opt out,
+set `Action.bossbar: false` on Bukkit or `notifications.defaults.bossbar: false`
+on Velocity. The [configuration and upgrade guide](docs/CONFIGURATION.md#boss-bars)
+includes examples for each platform.
 
 ## Commands and permissions
 
@@ -62,36 +67,33 @@ per-source notification permissions and proxy targeting rules.
 
 ## Screenshots
 
-These screenshots show a vanilla Minecraft Java 1.21.11 replay of notifications
-sent by MCEEW on Paper. The reports, dates and places are controlled examples.
-Select an image to view it at its original pixel size.
+These Minecraft Java 1.21.11 screenshots show local replays of Wolfx reports
+in a single-player demo world with the chat window closed. The colored bar
+shows shaking on the named source’s scale. Its length stays steady between
+updates. Select a screenshot to see it at full size.
 
-| JMA tsunami information | JMA special earthquake information |
+| JMA early warning | CENC earthquake information |
 | --- | --- |
-| [![A tsunami warning upgrade names the Okinawa Main Island area and gives wave details in chat](docs/screenshots/jma-tsunami.png)](docs/screenshots/jma-tsunami.png) | [![A corrected Nankai Trough bulletin shows the category 巨大地震注意 below the title](docs/screenshots/jma-special-earthquake.png)](docs/screenshots/jma-special-earthquake.png) |
+| [![JMA final warning with the predicted maximum of 7, a summary of warning areas and coordinates](docs/screenshots/jma-eew.png)](docs/screenshots/jma-eew.png) | [![Reviewed CENC report with reference intensity 5 and separate origin and issue times](docs/screenshots/cenc-earthquake-information.png)](docs/screenshots/cenc-earthquake-information.png) |
 
 <details>
-<summary>Earthquake early warnings and earthquake reports (8 feeds)</summary>
+<summary>Other warnings, observations and special bulletins</summary>
 
-| JMA early warning | Sichuan early warning |
+| Sichuan early warning | Chongqing early warning |
 | --- | --- |
-| [![JMA warning with an assumed hypocenter and predicted intensity 6 lower](docs/screenshots/jma-eew.png)](docs/screenshots/jma-eew.png) | [![Sichuan warning with intensity 8 in the title and the full epicenter name in the subtitle](docs/screenshots/sichuan-eew.png)](docs/screenshots/sichuan-eew.png) |
-
-The following four views show the in-game title and subtitle.
+| [![Sichuan warning with predicted intensity 6 and no depth estimate](docs/screenshots/sichuan-eew.png)](docs/screenshots/sichuan-eew.png) | [![Chongqing warning with predicted intensity 6, depth and coordinates](docs/screenshots/chongqing-eew.png)](docs/screenshots/chongqing-eew.png) |
 
 | Fujian early warning | CWA early warning |
 | --- | --- |
-| [![Fujian warning with the epicenter and estimated magnitude 3.1](docs/screenshots/fujian-eew.png)](docs/screenshots/fujian-eew.png) | [![CWA warning with the place name and predicted intensity 2 in Traditional Chinese](docs/screenshots/cwa-eew.png)](docs/screenshots/cwa-eew.png) |
+| [![Fujian magnitude 3.1 warning without an intensity bar](docs/screenshots/fujian-eew.png)](docs/screenshots/fujian-eew.png) | [![CWA warning with predicted intensity 2 and the warning ID](docs/screenshots/cwa-eew.png)](docs/screenshots/cwa-eew.png) |
 
-| CENC early warning | Chongqing early warning |
+| CENC early warning | JMA earthquake information |
 | --- | --- |
-| [![China Earthquake Networks Center warning with predicted intensity 6 and the epicenter](docs/screenshots/cenc-eew.png)](docs/screenshots/cenc-eew.png) | [![Chongqing warning with predicted intensity 6 and the epicenter](docs/screenshots/chongqing-eew.png)](docs/screenshots/chongqing-eew.png) |
+| [![CENC early warning with predicted intensity 6 and magnitude 4.4](docs/screenshots/cenc-eew.png)](docs/screenshots/cenc-eew.png) | [![JMA report of observed shindo 1 with the official tsunami comment](docs/screenshots/jma-earthquake-information.png)](docs/screenshots/jma-earthquake-information.png) |
 
-Earthquake reports appear in chat only. Each view shows one complete report.
-
-| JMA earthquake information | CENC earthquake information |
+| JMA tsunami warning | JMA special earthquake information |
 | --- | --- |
-| [![JMA chat report with observed intensity 5 lower, long-period ground motion class 3 and the official comment](docs/screenshots/jma-earthquake-information.png)](docs/screenshots/jma-earthquake-information.png) | [![Reviewed CENC chat report with reference intensity 5 and separate origin and issue times](docs/screenshots/cenc-earthquake-information.png)](docs/screenshots/cenc-earthquake-information.png) |
+| [![Tsunami warning naming affected coasts with forecast height and first wave time](docs/screenshots/jma-tsunami.png)](docs/screenshots/jma-tsunami.png) | [![Routine Nankai Trough explanation with the command for the full bulletin](docs/screenshots/jma-special-earthquake.png)](docs/screenshots/jma-special-earthquake.png) |
 
 </details>
 

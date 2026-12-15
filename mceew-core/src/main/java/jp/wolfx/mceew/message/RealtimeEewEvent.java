@@ -7,6 +7,7 @@ import jp.wolfx.mceew.notification.NotificationSource;
 /** Immutable common fields of one Wolfx early warning report. */
 public abstract class RealtimeEewEvent {
     private final String eventId;
+    private final String warningId;
     private final String trackingId;
     private final boolean cancelled;
     private final String reportTime;
@@ -27,11 +28,11 @@ public abstract class RealtimeEewEvent {
         eventId = WolfxFields.knownText(data, "EventID");
         reportTime = WolfxFields.text(data, jma ? "AnnouncedTime" : "ReportTime");
         originTime = WolfxFields.knownText(data, "OriginTime");
-        String cwaId = cwa ? WolfxFields.knownText(data, "ID") : "";
+        warningId = jma ? "" : WolfxFields.knownText(data, "ID");
         if (!eventId.isEmpty()) {
             trackingId = eventId;
         } else {
-            trackingId = cwaId.isEmpty() ? originTime : "ID/" + cwaId;
+            trackingId = cwa && !warningId.isEmpty() ? "ID/" + warningId : originTime;
         }
         if (trackingId.isEmpty()) {
             throw new IllegalArgumentException("Missing EEW identity");
@@ -58,7 +59,11 @@ public abstract class RealtimeEewEvent {
         return eventId;
     }
 
-    String trackingId() {
+    public String getWarningId() {
+        return warningId;
+    }
+
+    public String trackingId() {
         return trackingId;
     }
 

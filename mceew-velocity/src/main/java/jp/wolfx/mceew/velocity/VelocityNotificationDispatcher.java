@@ -7,11 +7,17 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import java.time.Duration;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import jp.wolfx.mceew.notification.OrderedNotificationQueue;
+import java.util.concurrent.TimeUnit;
+import jp.wolfx.mceew.notification.BossBarManager;
+import jp.wolfx.mceew.notification.BossBarNotice;
 import jp.wolfx.mceew.notification.NotificationIntent;
+import jp.wolfx.mceew.notification.OrderedNotificationQueue;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
@@ -31,6 +37,7 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
     private final OrderedNotificationQueue deliveries;
     private final VelocityNotificationConfig config;
     private final VelocityTargetResolver targetResolver;
+    private final BossBarManager<Player, BossBar> bossBars;
     private final Set<String> warnedInvalidSoundKeys = ConcurrentHashMap.newKeySet();
 
     VelocityNotificationDispatcher(
@@ -44,6 +51,8 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
         this.deliveries = new OrderedNotificationQueue(scheduler, (message, error) -> logger.warn(message, error));
         this.config = Objects.requireNonNull(config, "config");
         targetResolver = new VelocityTargetResolver(proxyServer, config.targets(), logger);
+        bossBars = new BossBarManager<>(config.bossBarDurationSeconds(), config.bossBarMaxPerPlayer(),
+                new AdventureBars(scheduler, logger));
     }
 
     boolean dispatch(VelocityNotificationEvent event) {
@@ -61,7 +70,9 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
         if (deliveries.isClosed()) {
             return;
         }
-        deliverConsole(event);
+        NotificationIntent proxyIntent = event.build(config.proxyChannels(event.source()));
+        deliverConsole(event, proxyIntent);
+        Set<Player> viewers = Collections.newSetFromMap(new IdentityHashMap<>());
 
         Collection<VelocityTargetResolver.Recipient> recipients;
         try {
@@ -76,18 +87,19 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
                 return;
             }
             try {
-                deliverPlayer(event, recipient);
+                deliverPlayer(event, recipient, viewers);
             } catch (RuntimeException error) {
                 logger.warn("MCEEW Velocity could not deliver {} to player {}.",
                         VelocityNotificationSources.key(event.source()),
                         recipient.player().getUniqueId(), error);
             }
         }
+        // In particular, a JMA warning can have different recipients from its forecast.
+        if (proxyIntent != null) bossBars.retain(proxyIntent.getBossBar(), viewers);
     }
 
-    private void deliverConsole(VelocityNotificationEvent event) {
+    private void deliverConsole(VelocityNotificationEvent event, NotificationIntent intent) {
         try {
-            NotificationIntent intent = event.build(config.proxyChannels(event.source()));
             if (intent != null && intent.isConsoleDelivery()) {
                 proxyServer.getConsoleCommandSource().sendMessage(
                         component(intent.getChat().render()));
@@ -123,77 +135,39 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
 
     private void deliverPlayer(
             VelocityNotificationEvent event,
-            VelocityTargetResolver.Recipient recipient
-    ) {
-        VelocityChannelPolicy channels = config.playerChannels(
-                event.source(), recipient.backendName());
-        switch (event.deliveryStyle()) {
-            case JMA:
-                deliverJma(event, recipient, channels);
-                break;
-            case REGIONAL:
-                deliverRegional(event, recipient, channels);
-                break;
-            case EARTHQUAKE_LIST:
-                deliverEarthquakeList(event, recipient, channels);
-                break;
-            default:
-                throw new IllegalStateException(
-                        "Unhandled Velocity delivery style: " + event.deliveryStyle());
-        }
-    }
-
-    private void deliverJma(
-            VelocityNotificationEvent event,
             VelocityTargetResolver.Recipient recipient,
-            VelocityChannelPolicy channels
+            Set<Player> viewers
     ) {
-        NotificationIntent intent = event.build(channels);
         Player player = recipient.player();
-        if (intent.getChat() != null && canReceive(player, intent.getPermissionNode())) {
+        String node = event.source().getPermissionNode();
+        boolean checkEach = VelocityNotificationSources.isJmaRealtime(event.source());
+        if (!checkEach && !canReceive(player, node)) return;
+
+        VelocityChannelPolicy channels = config.playerChannels(event.source(), recipient.backendName());
+        NotificationIntent intent = event.build(channels);
+        if (intent == null) return;
+        if (intent.getChat() != null && (!checkEach || canReceive(player, node))) {
             safely(event, player, "chat", () -> sendChat(player, intent.getChat()));
         }
-        if (intent.getTitle() != null && canReceive(player, intent.getPermissionNode())) {
+        if (intent.getTitle() != null && (!checkEach || canReceive(player, node))) {
             safely(event, player, "title", () -> sendTitle(player, intent.getTitle()));
         }
-        if (intent.getSound() != null && canReceive(player, intent.getPermissionNode())) {
+        if (intent.getSound() != null && (!checkEach || canReceive(player, node))) {
             safely(event, player, "sound", () -> playSound(recipient, intent.getSound()));
+        }
+        if (channels.bossBar() && intent.getBossBar() != null && (!checkEach || canReceive(player, node))) {
+            safely(event, player, "bossbar", () -> deliverBossBar(recipient, intent.getBossBar(), viewers));
         }
     }
 
-    private void deliverRegional(
-            VelocityNotificationEvent event,
-            VelocityTargetResolver.Recipient recipient,
-            VelocityChannelPolicy channels
-    ) {
+    private void deliverBossBar(VelocityTargetResolver.Recipient recipient, BossBarNotice notice, Set<Player> viewers) {
         Player player = recipient.player();
-        if (!canReceive(player, event.source().getPermissionNode())) {
-            return;
-        }
-        NotificationIntent intent = event.build(channels);
-        if (intent.getChat() != null) {
-            safely(event, player, "chat", () -> sendChat(player, intent.getChat()));
-        }
-        if (intent.getTitle() != null) {
-            safely(event, player, "title", () -> sendTitle(player, intent.getTitle()));
-        }
-        if (intent.getSound() != null) {
-            safely(event, player, "sound", () -> playSound(recipient, intent.getSound()));
-        }
-    }
-
-    private void deliverEarthquakeList(
-            VelocityNotificationEvent event,
-            VelocityTargetResolver.Recipient recipient,
-            VelocityChannelPolicy channels
-    ) {
-        Player player = recipient.player();
-        if (!canReceive(player, event.source().getPermissionNode())) {
-            return;
-        }
-        NotificationIntent intent = event.build(channels);
-        if (intent != null && intent.getChat() != null) {
-            safely(event, player, "chat", () -> sendChat(player, intent.getChat()));
+        if (player.getProtocolVersion().getProtocol() < ProtocolVersion.MINECRAFT_1_9.getProtocol()) return;
+        // Serialize the final backend check with disconnect and server-switch cleanup.
+        synchronized (bossBars) {
+            if (!recipient.isCurrent()) return;
+            bossBars.accept(player, notice);
+            viewers.add(player);
         }
     }
 
@@ -282,9 +256,46 @@ final class VelocityNotificationDispatcher implements AutoCloseable {
         return Duration.ofMillis(ticks * TICK_MILLIS);
     }
 
+    private record AdventureBars(VelocityDelayScheduler scheduler, Logger logger)
+            implements BossBarManager.Platform<Player, BossBar> {
+        @Override
+        public BossBar show(Player player, BossBarNotice notice) {
+            BossBar bar = BossBar.bossBar(component(notice.title()), notice.progress(),
+                    BossBar.Color.valueOf(notice.color().name()), BossBar.Overlay.PROGRESS);
+            player.showBossBar(bar);
+            return bar;
+        }
+
+        @Override
+        public void update(BossBar bar, BossBarNotice notice) {
+            bar.name(component(notice.title()))
+                    .color(BossBar.Color.valueOf(notice.color().name()))
+                    .progress(notice.progress());
+        }
+
+        @Override
+        public void hide(Player player, BossBar bar) {
+            try {
+                player.hideBossBar(bar);
+            } catch (RuntimeException error) {
+                logger.warn("MCEEW Velocity could not hide a boss bar for {}.", player.getUniqueId(), error);
+            }
+        }
+
+        @Override
+        public Runnable schedule(Player player, int seconds, Runnable task) {
+            return scheduler.schedule(task, seconds, TimeUnit.SECONDS)::cancel;
+        }
+    }
+
+    void clearBossBars(Player player) {
+        bossBars.clear(player);
+    }
+
     @Override
     public void close() {
         deliveries.close();
+        bossBars.close();
     }
 
     boolean isClosed() {

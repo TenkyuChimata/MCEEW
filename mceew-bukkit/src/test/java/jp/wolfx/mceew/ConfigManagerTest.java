@@ -34,12 +34,12 @@ class ConfigManagerTest {
     Path temporaryDirectory;
 
     @Test
-    void existingV10RepairsMissingFieldsOnceAndKeepsConfiguredTemplates() throws Exception {
+    void existingV11RepairsMissingFieldsOnceAndKeepsConfiguredTemplates() throws Exception {
         FaultFileAccess files = new FaultFileAccess();
         TestContext context = context(files);
         String title = "&c緊急地震速報 (%flag%)";
         writeConfig(context.configPath, config -> {
-            config.set("config-version", 10);
+            config.set("config-version", 11);
             config.set("enable_jma_tsunami", null);
             config.set("Message.SpecialEarthquake", null);
             config.set("minimum_intensity.jma_eew", "5-");
@@ -50,7 +50,7 @@ class ConfigManagerTest {
         ConfigManager.PrepareResult result = context.manager.prepareConfig();
         YamlConfiguration repaired = load(context.configPath);
         assertEquals(ConfigManager.Outcome.REPAIRED, result.outcome());
-        assertArrayEquals(original, Files.readAllBytes(context.dataDirectory.resolve("config.yml.v10.bak")));
+        assertArrayEquals(original, Files.readAllBytes(context.dataDirectory.resolve("config.yml.v11.bak")));
         assertTrue(repaired.getBoolean("enable_jma_tsunami"));
         assertEquals(defaults().getString("Message.SpecialEarthquake.title"),
                 repaired.getString("Message.SpecialEarthquake.title"));
@@ -73,6 +73,10 @@ class ConfigManagerTest {
 
         assertEquals(ConfigManager.Outcome.CREATED, result.outcome());
         assertEquals(ConfigManager.CURRENT_CONFIG_VERSION, config.getInt("config-version"));
+        assertTrue(config.getBoolean("Action.bossbar"));
+        assertTrue(config.getBoolean("Action.list_broadcast"));
+        assertEquals(30, config.getInt("BossBar.duration_seconds"));
+        assertEquals(3, config.getInt("BossBar.max_per_player"));
         assertTrue(config.isBoolean("enable_cq"));
         assertTrue(config.isString("Message.Chongqing.broadcast"));
         assertTrue(config.isString("Message.Chongqing.title"));
@@ -346,7 +350,7 @@ class ConfigManagerTest {
 
     @Test
     void futureVersionIsValidatedButNeverDowngradedOrRewritten() throws Exception {
-        for (int version : List.of(11, 12, 13, 99)) {
+        for (int version : List.of(12, 13, 99)) {
             FaultFileAccess files = new FaultFileAccess();
             TestContext context = context(files);
             writeConfig(context.configPath, config -> {

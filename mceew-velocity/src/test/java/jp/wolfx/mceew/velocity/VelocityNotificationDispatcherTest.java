@@ -137,7 +137,7 @@ class VelocityNotificationDispatcherTest {
         fixture.environment.scheduler().runAll();
 
         String legacy = LegacyComponentSerializer.legacySection().serialize(player.messages().get(0));
-        assertTrue(legacy.startsWith("§c四川地震预警 第1报"));
+        assertTrue(legacy.startsWith("§c四川地震预警 §f第1报"));
         Title title = player.titles().get(0);
         assertEquals("四川地震预警 8度",
                 PlainTextComponentSerializer.plainText().serialize(title.title()));
@@ -331,7 +331,7 @@ class VelocityNotificationDispatcherTest {
     }
 
     private static VelocityNotificationEvent jmaEvent(VelocityNotificationConfig config) {
-        return event(NotificationSource.JMA_ALERT, VelocityNotificationEvent.DeliveryStyle.JMA,
+        return new VelocityNotificationEvent(NotificationSource.JMA_ALERT,
                 channels -> NotificationIntentFactory.jma(
                         "警報", "report", "origin", "1", "35", "139", "region", "6",
                         "10km", "§c6弱", "最終報", channels.chat(), channels.title(),
@@ -344,7 +344,7 @@ class VelocityNotificationDispatcherTest {
             VelocityNotificationConfig config,
             NotificationSource source
     ) {
-        return event(source, VelocityNotificationEvent.DeliveryStyle.REGIONAL,
+        return new VelocityNotificationEvent(source,
                 channels -> NotificationIntentFactory.regional(
                         source, "report", "origin", "1", "30", "104", "region", "5",
                         "10km", "§c8", channels.chat(), channels.title(), channels.sound(),
@@ -352,33 +352,10 @@ class VelocityNotificationDispatcherTest {
     }
 
     private static VelocityNotificationEvent eqlistEvent(NotificationSource source) {
-        return event(source, VelocityNotificationEvent.DeliveryStyle.EARTHQUAKE_LIST,
+        return new VelocityNotificationEvent(source,
                 channels -> NotificationIntentFactory.earthquakeList(
                         source, true, channels.chat(), () -> "§eearthquake list")
                         .orElse(null));
-    }
-
-    private static VelocityNotificationEvent event(
-            NotificationSource source,
-            VelocityNotificationEvent.DeliveryStyle style,
-            java.util.function.Function<VelocityChannelPolicy, NotificationIntent> factory
-    ) {
-        return new VelocityNotificationEvent() {
-            @Override
-            public NotificationSource source() {
-                return source;
-            }
-
-            @Override
-            public DeliveryStyle deliveryStyle() {
-                return style;
-            }
-
-            @Override
-            public NotificationIntent build(VelocityChannelPolicy channels) {
-                return factory.apply(channels);
-            }
-        };
     }
 
     private static PermissionCase permissionCase(
@@ -422,7 +399,8 @@ class VelocityNotificationDispatcherTest {
                 + "  defaults:\n"
                 + "    broadcast: false\n"
                 + "    title: false\n"
-                + "    alert: false\n";
+                + "    alert: false\n"
+                + "    bossbar: false\n";
     }
 
     private static String channels(boolean title, boolean sound) {

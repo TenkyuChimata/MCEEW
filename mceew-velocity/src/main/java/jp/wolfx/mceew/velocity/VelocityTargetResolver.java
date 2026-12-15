@@ -32,6 +32,10 @@ final class VelocityTargetResolver {
         String backendName() {
             return backendName;
         }
+
+        boolean isCurrent() {
+            return player.isActive() && Objects.equals(backendName, currentBackend(player));
+        }
     }
 
     private final ProxyServer proxyServer;
@@ -65,10 +69,7 @@ final class VelocityTargetResolver {
         }
         for (Player player : connected) {
             try {
-                String backend = player.getCurrentServer()
-                        .map(connection -> VelocityConfigLoader.normalizeName(
-                                connection.getServerInfo().getName()))
-                        .orElse(null);
+                String backend = currentBackend(player);
                 if (target.mode() == VelocityTargetConfig.Mode.ALL
                         || (backend != null && selectedServers.contains(backend))) {
                     recipients.putIfAbsent(
@@ -80,6 +81,12 @@ final class VelocityTargetResolver {
             }
         }
         return Collections.unmodifiableList(new ArrayList<>(recipients.values()));
+    }
+
+    private static String currentBackend(Player player) {
+        return player.getCurrentServer()
+                .map(connection -> VelocityConfigLoader.normalizeName(connection.getServerInfo().getName()))
+                .orElse(null);
     }
 
     private void warnUnknownServers(Set<String> selectedServers) {

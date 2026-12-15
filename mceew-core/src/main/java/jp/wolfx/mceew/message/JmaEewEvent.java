@@ -15,6 +15,7 @@ public final class JmaEewEvent extends RealtimeEewEvent {
     private final String forecastAreas;
     private final String allWarningAreas;
     private final String allForecastAreas;
+    private final String areaSummary;
     private final String intensityChange;
     private final String depth;
     private final boolean training;
@@ -38,8 +39,9 @@ public final class JmaEewEvent extends RealtimeEewEvent {
         if (!isCancelled()) collectAreas(data.get("WarnArea"), warnings, forecasts);
         allWarningAreas = String.join("、", warnings);
         allForecastAreas = String.join("、", forecasts);
-        warningAreas = summarize(warnings);
-        forecastAreas = summarize(forecasts);
+        warningAreas = summarize(warnings, 8);
+        forecastAreas = summarize(forecasts, 8);
+        areaSummary = chatAreas(warning ? warnings : forecasts);
         JsonElement change = data.get("MaxIntChange");
         String description = !isCancelled() && change != null && change.isJsonObject()
                 ? WolfxFields.optionalString(change.getAsJsonObject(), "String") : "";
@@ -64,10 +66,17 @@ public final class JmaEewEvent extends RealtimeEewEvent {
         }
     }
 
-    private static String summarize(Set<String> names) {
-        int limit = 8;
+    private static String summarize(Set<String> names, int limit) {
         String summary = names.stream().limit(limit).collect(Collectors.joining("、"));
         return names.size() <= limit ? summary : summary + " ほか" + (names.size() - limit) + "地域";
+    }
+
+    private static String chatAreas(Set<String> names) {
+        for (int limit = 2; limit > 0; limit--) {
+            String summary = summarize(names, limit);
+            if (summary.length() <= 24) return summary;
+        }
+        return "全" + names.size() + "地域";
     }
 
     @Override
@@ -86,6 +95,8 @@ public final class JmaEewEvent extends RealtimeEewEvent {
     public String getAllWarningAreas() { return allWarningAreas; }
 
     public String getAllForecastAreas() { return allForecastAreas; }
+
+    public String getAreaSummary() { return areaSummary; }
 
     public String getWarningAreas() {
         return warningAreas;

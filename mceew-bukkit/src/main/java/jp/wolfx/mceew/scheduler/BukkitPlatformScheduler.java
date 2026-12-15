@@ -34,6 +34,11 @@ final class BukkitPlatformScheduler implements PlatformScheduler {
     }
 
     @Override
+    public TaskHandle runPlayerDelayed(Player player, Runnable task, long ticks) {
+        return Bukkit.getScheduler().runTaskLater(plugin, task, ticks)::cancel;
+    }
+
+    @Override
     public void runGlobal(Runnable task) {
         if (Bukkit.isPrimaryThread()) {
             task.run();

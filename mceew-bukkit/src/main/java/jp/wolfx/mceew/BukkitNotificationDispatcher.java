@@ -4,7 +4,13 @@ import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.scheduler.PlatformScheduler;
 import org.bukkit.Bukkit;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,7 +22,7 @@ import java.util.regex.Pattern;
 /**
  * Delivers platform-neutral notification intents through the Bukkit/Folia APIs.
  */
-final class BukkitNotificationDispatcher {
+final class BukkitNotificationDispatcher implements Listener {
     private static final Pattern SOUND_KEY_PATTERN = Pattern.compile(
             "(?:[a-z0-9._-]+:)?[a-z0-9/._-]+"
     );
@@ -25,27 +31,58 @@ final class BukkitNotificationDispatcher {
     private final Logger logger;
     private final Map<NotificationSource, String> invalidSoundKeys = new ConcurrentHashMap<>();
     private final Consumer<String> consoleSender;
+    private final Supplier<BossBar> createBar;
+    private volatile BukkitBossBars bossBars;
 
     BukkitNotificationDispatcher(PlatformScheduler platformScheduler, Logger logger) {
         this(platformScheduler, logger,
-                message -> Bukkit.getConsoleSender().sendMessage(message));
+                message -> Bukkit.getConsoleSender().sendMessage(message),
+                () -> Bukkit.createBossBar("", BarColor.WHITE, BarStyle.SOLID));
     }
 
-    // TEST SEAM: substitutes only the final console write, not scheduling or rendering.
     BukkitNotificationDispatcher(
             PlatformScheduler platformScheduler,
             Logger logger,
-            Consumer<String> consoleSender
+            Consumer<String> consoleSender,
+            Supplier<BossBar> createBar
     ) {
         this.platformScheduler = platformScheduler;
         this.logger = logger;
         this.consoleSender = consoleSender;
+        this.createBar = createBar;
     }
 
-    void deliverJma(Supplier<NotificationIntent> intentSupplier) {
-        deliverConsole(intentSupplier.get());
+    void configureBossBars(boolean enabled, int seconds, int maxPerPlayer) {
+        BukkitBossBars previous = bossBars;
+        bossBars = enabled ? new BukkitBossBars(platformScheduler, createBar, seconds, maxPerPlayer) : null;
+        if (previous != null) previous.close(true);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        BukkitBossBars bars = bossBars;
+        if (bars != null) bars.clear(event.getPlayer());
+    }
+
+    void close() {
+        BukkitBossBars bars = bossBars;
+        bossBars = null;
+        if (bars != null) bars.close(false);
+    }
+
+    void deliver(NotificationIntent intent) {
+        deliverConsole(intent);
+        NotificationSource source = intent.getSource();
+        if (source == NotificationSource.JMA_ALERT || source == NotificationSource.JMA_FORECAST) {
+            deliverJmaPlayers(intent);
+        } else {
+            deliverPlayers(source, () -> intent);
+        }
+    }
+
+    private void deliverJmaPlayers(NotificationIntent intent) {
+        BukkitBossBars bars = bossBars;
         platformScheduler.forEachPlayer(player -> {
-            NotificationIntent intent = intentSupplier.get();
             if (intent.getChat() != null
                     && canReceive(player, intent.getPermissionNode())) {
                 player.sendMessage(intent.getChat().render());
@@ -58,15 +95,10 @@ final class BukkitNotificationDispatcher {
                     && canReceive(player, intent.getPermissionNode())) {
                 playSound(player, intent.getSource(), intent.getSound());
             }
+            if (bars != null && intent.getBossBar() != null) {
+                bars.deliver(player, intent.getBossBar(), canReceive(player, intent.getPermissionNode()));
+            }
         });
-    }
-
-    void deliverRegional(
-            NotificationSource source,
-            Supplier<NotificationIntent> intentSupplier
-    ) {
-        deliverConsole(intentSupplier.get());
-        deliverPlayers(source, intentSupplier);
     }
 
     void deliverBulletin(NotificationSource source, Supplier<NotificationIntent> intentSupplier) {
@@ -79,9 +111,11 @@ final class BukkitNotificationDispatcher {
     }
 
     private void deliverPlayers(NotificationSource source, Supplier<NotificationIntent> intentSupplier) {
+        BukkitBossBars bars = bossBars;
         platformScheduler.forEachPlayer(player -> {
-            if (canReceive(player, source.getPermissionNode())) {
-                NotificationIntent intent = intentSupplier.get();
+            boolean allowed = canReceive(player, source.getPermissionNode());
+            NotificationIntent intent = intentSupplier.get();
+            if (allowed) {
                 if (intent.getChat() != null) {
                     player.sendMessage(intent.getChat().render());
                 }
@@ -92,14 +126,8 @@ final class BukkitNotificationDispatcher {
                     playSound(player, intent.getSource(), intent.getSound());
                 }
             }
-        });
-    }
-
-    void deliverEarthquakeList(NotificationIntent intent) {
-        deliverConsole(intent);
-        platformScheduler.forEachPlayer(player -> {
-            if (canReceive(player, intent.getPermissionNode())) {
-                player.sendMessage(intent.getChat().render());
+            if (bars != null && intent.getBossBar() != null) {
+                bars.deliver(player, intent.getBossBar(), allowed);
             }
         });
     }

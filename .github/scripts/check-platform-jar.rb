@@ -58,7 +58,7 @@ schema = bytecode[/\bstatic final int #{constant} = ([1-9]\d*);$/, 1]
 abort "Missing schema constant #{loader}.#{constant}" unless schema
 check(config, Integer, version_key)
 check(config, Integer(schema), version_key)
-check(config, bukkit ? 10 : 1, version_key)
+check(config, bukkit ? 11 : 1, version_key)
 
 intensity_feeds = %w[jma_eew cwa_eew sc_eew cq_eew cenc_eew jma_eqlist cenc_eqlist]
 check(config, intensity_feeds.to_h { |feed| [feed, nil] }, 'minimum_intensity')
@@ -71,7 +71,7 @@ if bukkit
   check(metadata, true, 'folia-supported')
   abort 'Expected Bukkit API version 1.13' unless metadata.fetch('api-version').to_s == '1.13'
   %w[tsunami special].each { |key| check(metadata, true, 'permissions', "mceew.notify.jma.#{key}", 'default') }
-  %w[broadcast title alert jma cenc].each { |key| check(config, true, 'Action', key) }
+  %w[broadcast title alert bossbar list_broadcast jma cenc].each { |key| check(config, true, 'Action', key) }
   %w[Tsunami SpecialEarthquake].each do |source|
     %w[broadcast title alert].each { |key| check(config, true, 'Action', source, key) }
     %w[broadcast title subtitle].each { |key| check(config, /\S/, 'Message', source, key) }
@@ -82,11 +82,11 @@ else
   if platform == 'velocity'
     reject_keys(config, %w[platform-config-version time-format jma-alert jma-forecast cenc-eew jma-eqlist cenc-eqlist])
   else
-    reject_keys(config, %w[alert sound])
+    reject_keys(config, %w[alert sound bossbar])
   end
   check(config, true, 'global', 'enabled')
   check(config, 'yyyy-MM-dd HH:mm:ss', 'notifications', 'time_format')
-  channels = platform == 'velocity' ? %w[broadcast title alert] : %w[broadcast title]
+  channels = platform == 'velocity' ? %w[broadcast title alert bossbar] : %w[broadcast title]
   channels.each { |key| check(config, true, 'notifications', 'defaults', key) }
   profiles = config.fetch('notifications').fetch('sources')
   %w[jma_alert jma_forecast sichuan fujian cwa cenc_eew chongqing].each { |key| check(profiles, Hash, key) }
@@ -100,6 +100,12 @@ else
       %w[volume pitch].each { |key| check(profiles, Numeric, source, 'sound', key) }
     end
   end
+end
+
+unless platform == 'bungeecord'
+  path = bukkit ? %w[BossBar] : %w[notifications bossbar]
+  check(config, 30, *path, 'duration_seconds')
+  check(config, 3, *path, 'max_per_player')
 end
 
 tested_config = File.binread("mceew-#{platform}/target/classes/config.yml")

@@ -6,7 +6,7 @@ generated version number and the spelling and capitalization of its keys.
 
 | Edition | Configuration file | Version | Full defaults |
 | --- | --- | --- | --- |
-| Spigot, Paper, Folia | `plugins/MCEEW/config.yml` | `config-version: 10` | [Bukkit config.yml](../mceew-bukkit/src/main/resources/config.yml) |
+| Spigot, Paper, Folia | `plugins/MCEEW/config.yml` | `config-version: 11` | [Bukkit config.yml](../mceew-bukkit/src/main/resources/config.yml) |
 | Velocity | `plugins/mceew/config.yml` | `platform_config_version: 1` | [Velocity config.yml](../mceew-velocity/src/main/resources/config.yml) |
 | BungeeCord, Waterfall | `plugins/MCEEW/config.yml` | `platform_config_version: 1` | [BungeeCord config.yml](../mceew-bungeecord/src/main/resources/config.yml) |
 
@@ -15,9 +15,9 @@ generated version number and the spelling and capitalization of its keys.
 All ten feeds are enabled by default. Put the `enable_*` switches at the top
 level on Bukkit or under `global.sources` on a proxy. JMA early warnings use
 one feed switch and separate delivery settings for warnings and forecasts.
-The two earthquake information feeds have their own chat switches.
+Earthquake information has separate delivery controls and stays available by query.
 
-| Feed or bulletin | Source switch or report chat setting | Bukkit message section | Proxy source key | Permission suffix |
+| Feed or bulletin | Source switch or report delivery setting | Bukkit message section | Proxy source key | Permission suffix |
 | --- | --- | --- | --- | --- |
 | JMA early warning (warning) | `enable_jp` | `Alert` | `jma_alert` | `jma.alert` |
 | JMA early warning (forecast) | `enable_jp` | `Forecast` | `jma_forecast` | `jma.forecast` |
@@ -26,8 +26,8 @@ The two earthquake information feeds have their own chat switches.
 | CWA early warning | `enable_cwa` | `Cwa` | `cwa` | `cwa` |
 | CENC early warning | `enable_cenceew` | `CencEEW` | `cenc_eew` | `cenc.eew` |
 | Chongqing early warning | `enable_cq` | `Chongqing` | `chongqing` | `cq` |
-| JMA earthquake information | `Action.jma` (Bukkit), `broadcast` on the proxy source | `Jma` | `jma_eqlist` | `jma.eqlist` |
-| CENC earthquake information | `Action.cenc` (Bukkit), `broadcast` on the proxy source | `Cenc` | `cenc_eqlist` | `cenc.eqlist` |
+| JMA earthquake information | `Action.jma` (Bukkit), `broadcast` and, on Velocity, `bossbar` on the proxy source | `Jma` | `jma_eqlist` | `jma.eqlist` |
+| CENC earthquake information | `Action.cenc` (Bukkit), `broadcast` and, on Velocity, `bossbar` on the proxy source | `Cenc` | `cenc_eqlist` | `cenc.eqlist` |
 | JMA tsunami information | `enable_jma_tsunami` | `Tsunami` | `jma_tsunami` | `jma.tsunami` |
 | JMA special earthquake information | `enable_jma_special_eq` | `SpecialEarthquake` | `jma_special_eq` | `jma.special` |
 
@@ -39,10 +39,10 @@ CWA HTTP feed separately. [Wolfx Open API](https://wolfx.jp/zh/docs/open-api) ·
 
 ### Standalone servers
 
-- `Action.broadcast`, `Action.title` and `Action.alert` enable chat (including the console), title/subtitle and sound for early warnings. All three default to `true`.
+- `Action.broadcast`, `Action.title` and `Action.alert` enable chat (including the console), title/subtitle and sound for early warnings. All three default to `true`. Use `Action.bossbar` for the separate shaking display.
 - `Action.Tsunami` and `Action.SpecialEarthquake` each have the same three switches, all `true`. A bulletin uses a channel when both its own switch and the global switch are on. Some bulletins use chat only.
-- `Action.jma` and `Action.cenc` independently enable the two earthquake report broadcasts. Both default to `true` and work independently of `Action.broadcast`. Players can still query a report when its broadcast is off.
-- Under `Message.<section>`, edit `broadcast`, `title` and `subtitle`. The two earthquake reports use only `broadcast`. For sounds, set `type`, `volume` and `pitch` under the matching `Sound.<section>`.
+- `Action.jma` and `Action.cenc` each enable automatic chat and boss bars for one earthquake report feed. Both default to `true`. Set `Action.list_broadcast: false` to silence report chat and console messages while keeping boss bars. As in previous versions, `Action.broadcast` has no effect on earthquake reports.
+- Under `Message.<section>`, edit `broadcast`, `title` and `subtitle`. For the two earthquake reports, `broadcast` is the only message template. For sounds, set `type`, `volume` and `pitch` under the matching `Sound.<section>`.
 
 For example, these entries shorten the JMA warning in chat and turn off sound
 for all warning sources.
@@ -61,16 +61,17 @@ Message:
 connection for the whole proxy. Command help and `/eew reload` remain available.
 Keep the generated `global`, `targets`, `groups` and `servers` mappings.
 
-- `notifications.defaults` enables the available channels by default. Use `broadcast` for chat, `title` for the title and subtitle, and `alert` for sound on Velocity.
-- Under `notifications.sources.<key>`, edit `message`, `title` and `subtitle`. Put channel overrides under `channels`. For JMA and CENC earthquake reports, use `message` and a direct `broadcast` switch. The generated file sets both report switches to `true`, overriding the global chat default for those sources.
-- On Velocity, set the sound's `key`, `volume` and `pitch` under the source's `sound` mapping. Sound requires a connected backend and a Minecraft Java client running 1.19.3 or newer. BungeeCord/Waterfall supports chat and titles and rejects sound settings.
+- `notifications.defaults` enables the available channels by default. Use `broadcast` for chat, `title` for the title and subtitle, and, on Velocity, `alert` for sound and `bossbar` for boss bars.
+- Under `notifications.sources.<key>`, edit `message`, `title` and `subtitle`. Put channel overrides under `channels`. For JMA and CENC earthquake reports, use `message` and a direct `broadcast` switch. Velocity also accepts a direct `bossbar` switch on those two sources. The bundled file sets `broadcast: true` on both reports, overriding the global chat default. The boss bar switch inherits the global setting.
+- On Velocity, set the sound's `key`, `volume` and `pitch` under the source's `sound` mapping. Sound requires a connected backend and a Minecraft Java client running 1.19.3 or newer. BungeeCord/Waterfall supports chat and titles and rejects sound and boss bar settings.
 
 Bukkit and Velocity use `block.note_block.pling` at pitch `1.0` by default.
 Volume defaults to `1000.0` for early warnings and `1.0` for JMA tsunami
 and special earthquake bulletins.
 
 This proxy example keeps CWA chat enabled, turns off its title and silences
-JMA earthquake reports with the default server settings.
+JMA earthquake report chat. On Velocity, add `bossbar: false` next to the report’s
+`broadcast: false` to silence both channels.
 
 ```yaml
 notifications:
@@ -83,6 +84,62 @@ notifications:
     jma_eqlist:
       broadcast: false
 ```
+
+## Boss bars
+
+On Spigot, Paper, Folia and Velocity, a bar shows the source, maximum shaking
+and a short place name when available. **Length represents intensity.** It
+stays constant as time passes. Compare bars within the same scale. The same numerical class may represent different shaking on another scale.
+
+| Source | Measurement and length |
+| --- | --- |
+| JMA early warning or earthquake information | Predicted or observed maximum shindo. The ten JMA classes run from an empty bar at 0 to a full bar at 7. |
+| CWA early warning | Predicted maximum on the CWA scale, using its own ten classes from 0 through 7. |
+| Sichuan, Chongqing or CENC early warning | Predicted maximum Chinese intensity. The displayed rounded degree fills that many twelfths of the bar. |
+| CENC earthquake information | Reference maximum Chinese intensity divided by 12. Fractional values retain their precision. |
+
+The bar changes from white through blue, green, yellow, red and purple as
+intensity increases. The title gives the actual level. With no usable maximum,
+MCEEW withdraws an earlier estimate for that event. Fujian, tsunami and
+special earthquake reports have no intensity bar. Magnitude, long-period
+ground motion class, wave height and bulletin categories cannot supply this value.
+
+The defaults are **30 seconds per update** and **three bars per player**.
+Use positive whole numbers for both options. To disable the channel, set its
+switch to `false`. Other channels keep their own settings.
+
+**Spigot, Paper and Folia**
+
+```yaml
+Action:
+  bossbar: true
+BossBar:
+  duration_seconds: 30
+  max_per_player: 3
+```
+
+**Velocity** requires Java Edition 1.9 or newer for boss bars. This example
+also disables bars for JMA forecasts and CENC earthquake reports only.
+
+```yaml
+notifications:
+  defaults:
+    bossbar: true
+  bossbar:
+    duration_seconds: 30
+    max_per_player: 3
+  sources:
+    jma_forecast:
+      channels:
+        bossbar: false
+    cenc_eqlist:
+      bossbar: false
+```
+
+- An accepted update raises or lowers the same bar and restarts its timer. A JMA forecast can become a warning in place. A final report stays for the configured time. Cancellation removes the matching bar immediately.
+- Other events and sources have separate bars. At the limit, a new report replaces the least recently updated bar, with tests and training removed first. A marked test or training report never displaces a real event.
+- Permissions, [minimum intensity](#minimum-intensity) and [proxy targets](#proxy-targets) apply. Leaving the server, changing backends on Velocity or successfully reloading clears existing bars. A new report can show a bar again.
+- Run `/eew test alert` to check a full bar and `/eew test fj` to check a magnitude-only warning. Tests reach eligible players, so announce the test to your community first.
 
 ## Proxy targets
 
@@ -159,7 +216,7 @@ earthquake bulletins use official classifications. [CWA intensity scale](https:/
 - **JMA exceptions.** Official non-training warnings pass at any predicted shindo. Training bulletins follow the configured minimum. A changed JMA earthquake report with an observed long-period ground motion class of 3 or 4 also passes at any shindo. [JMA warning criteria](https://www.jma.go.jp/jma/kishou/know/jishin/eew/shikumi/shousai.html)
 - **Follow-up reports.** Once an event qualifies on a feed, accepted corrections, downgrades, final reports and cancellations can reach players. A cancellation stays quiet for an event seen only below the minimum. A cancellation with no local history passes. Training and real events are tracked separately.
 - **Earthquake information.** The first report from each earthquake list fills its cache silently. Later changes to the latest report can qualify independently of the early warning. A correction to a previously admitted report can still pass below the minimum.
-- **Scope.** The filter covers automatic chat (including the console), titles and supported sounds. The whole proxy shares one minimum per feed. Source switches, channels, permissions and targets still apply. `/eew info` includes the latest cached report even below the minimum, and `/eew test` uses fixed examples.
+- **Scope.** The filter covers automatic chat (including the console), titles, boss bars and supported sounds. The whole proxy shares one minimum per feed. Source switches, channels, permissions and targets still apply. `/eew info` includes the latest cached report even below the minimum, and `/eew test` uses fixed examples.
 
 ## JMA tsunami and special earthquake information
 
@@ -172,8 +229,9 @@ when a feed's automatic notifications are off.
 `/eew info tsunami` shows the current verification status. When verified
 information is available, it lists all named coasts by level, a representative
 first wave and forecast height, and related observations with their issue times.
-The default chat heading names up to two coasts at the highest level and counts
-the others. The title shows the alert level and the subtitle gives the change
+The default chat message names up to two coasts at the highest level, counts
+the others and summarizes other levels separately. The query includes the full
+national warning comment while the alert or forecast is current and verified. The title shows the alert level and the subtitle gives the change
 and a representative coast.
 
 | Situation | Default notification |
@@ -212,11 +270,17 @@ available by query. The dates describe publication history.
 
 ## Message placeholders
 
+Default notifications use native Minecraft colors for the status and shaking
+level, yellow for the location, aqua for magnitude and gray for field labels.
+Typical reports occupy six to eight logical lines. A cancellation or sparse
+report can be shorter. Narrow chat settings, resource packs and long custom
+templates can add wrapped lines. Check the result with the chat window closed.
+
 Use `&` color codes and `\n` in double-quoted YAML strings for line breaks.
 Set `time_format` on Bukkit or `notifications.time_format` on a proxy. The
-default is `yyyy-MM-dd HH:mm:ss`. This formats earthquake origin times and
-JMA tsunami and special bulletin times. Early warning and CENC earthquake
-report issue times retain the source's format. JMA uses JST (UTC+9), and
+default is `yyyy-MM-dd HH:mm:ss`. This formats earthquake origin times,
+issue times shown in the defaults and JMA bulletin times. Custom early warning
+and CENC report templates can still use `%report_time%` for the raw issue time. JMA uses JST (UTC+9), and
 CWA and mainland feeds use UTC+8. A JMA report supplied only to the minute
 keeps that precision.
 
@@ -233,9 +297,12 @@ text such as `不明` or `仮定値` that optional sections omit.
 | Placeholder | Applies to | Value |
 | --- | --- | --- |
 | `%region%`, `%lat%`, `%lon%`, `%mag%` | All early warnings and earthquake reports | Epicenter name, coordinates and magnitude |
+| `%region_summary%`, `%coordinates%` | All early warnings and earthquake reports | Place name up to 24 characters and a complete coordinate pair such as `35.81°N 105.38°E`. Missing or invalid pairs and JMA assumed or intensity-only coordinates are omitted. |
+| `%warning_id%` | Non-JMA early warnings | The source’s `ID` when available, separate from the earthquake event ID |
 | `%event_id%`, `%origin_time%` | All early warnings and earthquake reports | Source event ID when supplied, and origin time |
 | `%depth%`, `%shindo%` | All of the above except Fujian | Depth with units and the feed's maximum predicted, observed or reference intensity |
-| `%report_time%` | All early warnings and CENC earthquake reports | Issue time |
+| `%depth_separator%` | All the above except Fujian | Space after magnitude, newline for a standalone depth, empty when depth is unavailable |
+| `%issued_time%`, `%report_time%` | All early warnings and CENC earthquake reports | Formatted and original issue time respectively |
 | `%num%` | All early warnings | Report number |
 | `%flag%` | JMA early warnings and CENC earthquake reports | JMA warning or forecast, or CENC automatic or reviewed determination |
 | `%type%` | JMA, Fujian and CWA early warnings | JMA training, assumed hypocenter, final or cancellation status, Fujian 最终报, or CWA 取消 |
@@ -244,15 +311,20 @@ text such as `不明` or `仮定値` that optional sections omit.
 | `%status_color%` | All early warnings | Heading color. Red for warnings, yellow for JMA forecasts, aqua for training and gray for cancellation |
 | `%code_type%`, `%intensity_change%` | JMA early warnings | Issue category and any meaningful change in maximum predicted intensity |
 | `%warn_areas%`, `%forecast_areas%` | JMA early warnings | Separate lists of warning and forecast areas, each with up to eight distinct names and a count of the remainder |
-| `%all_warn_areas%`, `%all_forecast_areas%` | JMA early warnings | All distinct named areas in source order, as used in default chat |
+| `%area_summary%` | JMA early warnings | Up to two names for the current warning or forecast and the remaining count. Very long names can yield a count alone. |
+| `%all_warn_areas%`, `%all_forecast_areas%` | JMA early warnings | All distinct named areas in source order |
 | `%origin_label%` | JMA early warnings | Occurrence (発生) or detection (検知) for an intensity-only bulletin |
+| `%info_summary%` | JMA earthquake reports | A short official comment or a prompt for the full text. The same field in `/eew info jma` shows the complete comment. |
 | `%report_title%`, `%info%`, `%max_lpgm%` | JMA earthquake reports | Official title (defaults to 地震情報), official comment including any tsunami outlook, and observed maximum long-period ground motion class (0–4) |
 
 Keep the cancellation visible in custom titles. JMA's `%screen_title%` includes
 it, and CWA's default title appends `{? %type%}`. On cancellation the earlier
 shaking, magnitude and depth estimates are withdrawn. JMA's default chat omits
 fixed assumptions such as M1 for an assumed hypocenter. An ordinary 10 km
-depth estimate still appears. The JMA and CENC earthquake report templates
+depth estimate still appears. For JMA earthquake information, `0km` appears
+as `ごく浅い` and `700km` as `700km以上`, following
+[JMA’s depth categories](https://www.data.jma.go.jp/suishin/shiyou/pdf/no40101#page=2).
+The JMA and CENC earthquake report templates
 control both automatic chat and the replies to `/eew info jma` and `/eew info cenc`.
 
 ### Tsunami and special earthquake bulletins
@@ -260,13 +332,17 @@ control both automatic chat and the replies to `/eew info jma` and `/eew info ce
 | Applies to | Placeholders |
 | --- | --- |
 | Both | `%headline%`, `%action%` and `%status_color%` for the headline and revision, `%source_label%`, `%time_label%`, `%product%`, `%report_id%`, `%report_title%`, `%report_time%` (JST), `%event_ids%` and available official `%text%` |
-| National tsunami bulletin | `%areas%` (grouped summary), `%all_areas%` (every named coast by level), `%primary_areas%` (up to two highest-level coasts and a count), `%screen_action%` and `%screen_area%` (compact subtitle), `%changes%`, `%first_wave%`, `%forecast_height%`, `%station%` (station forecast or high tide), `%comment%`, `%reason%`, `%valid_until%` (verification deadline), `%official_until%` (official deadline) |
-| Tsunami observation | `%observed%` for a representative measurement, `%estimated%` for a coastal estimate, `%observed_first_wave%` and `%estimated_first_wave%` for their respective first waves, `%station%` and `%comment%` |
+| National tsunami bulletin | `%areas%` (grouped summary), `%all_areas%` (every named coast by level), `%primary_areas%` (up to two highest-level coasts and a count), `%other_levels%` (counts at other levels), `%screen_action%` and `%screen_area%` (compact subtitle), `%changes%`, `%first_wave%`, `%forecast_height%`, `%station%` (station forecast or high tide), `%comment%`, `%reason%`, `%valid_until%` (verification deadline), `%official_until%` (official deadline) |
+| Tsunami observation | `%num%` (serial), `%target_time%` (observation time in JST), `%observed%` for a representative measurement, `%estimated%` for a coastal estimate, `%observed_first_wave%` and `%estimated_first_wave%` for their respective first waves, `%station%` and `%comment%` |
 | Special earthquake bulletin | `%screen_title%` and `%screen_subtitle%` for the compact display, `%kind%`, `%code%`, `%label%`, `%notice%`, `%next%`, `%appendix%` |
 
+Use `%comment_summary%` for a short tsunami comment and `%notice_summary%`,
+`%text_summary%` and `%next_summary%` for excerpts from special bulletins.
+The defaults use whole sentences when they fit. Read the full special bulletin
+with `/eew info special <product>`.
+
 Keep optional details with their labels, for example `{?\n観測 %observed%}`.
-Long official text and appendices are available for custom broadcasts. The
-default special earthquake announcement keeps those details in the query.
+Long official text and appendices are available for custom broadcasts.
 
 ## Commands
 
@@ -290,7 +366,7 @@ and query `/eew info jma` or `/eew info cenc`.
 
 A changed minimum applies to subsequent reports. Recent event history survives
 a reconnect. Stopping MCEEW or disabling it on a proxy clears that history.
-If a minimum or time pattern is invalid, check the console, correct the value
+If a minimum, time pattern or boss bar limit is invalid, check the console, correct the value
 and reload again. The previous settings stay active when validation fails.
 
 ## Permissions
@@ -304,8 +380,14 @@ or the console on Bukkit, or `mceew.admin` on a proxy. Use the suffixes in the
 
 ## Upgrading existing templates
 
-**Bukkit.** On startup or reload, MCEEW 2.10.0 upgrades a 2.9.2 file from
-`config-version: 9` to `10` and saves its original bytes as `config.yml.v9.bak`
+**Boss bars start enabled on supported platforms**, even if you previously
+muted chat. To keep a Velocity report source completely silent, turn off
+both `broadcast` and `bossbar` for it. On Bukkit, existing `Action.jma` and
+`Action.cenc` settings still control automatic reports. Check any backend
+overrides before running a test.
+
+**Bukkit.** On startup or reload, MCEEW 2.11.0 upgrades a 2.10.0 file from
+`config-version: 10` to `11` and saves its original bytes as `config.yml.v10.bak`
 beside the active file. Supported older versions migrate in one load with a
 backup named for the original version. Recognized unversioned configurations
 use `config.yml.legacy.bak`. To repeat a migration, stop the server, set the
@@ -318,7 +400,7 @@ colors, spacing, placeholders and valid thresholds carry over. To adopt the new
 layout for a custom message, copy the corresponding entry from the bundled
 defaults above and reapply your changes.
 
-Bukkit also repairs missing or mistyped required settings in a version 10 file
+Bukkit also repairs missing or mistyped required settings in a version 11 file
 with a versioned backup. If the YAML cannot be parsed, it saves
 `config.yml.invalid.bak` and generates fresh defaults. A compatible file marked
 with a newer version loads read-only. An incompatible newer file or an

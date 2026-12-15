@@ -15,6 +15,7 @@ import jp.wolfx.mceew.message.RealtimeReportTracker;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.message.WolfxFields;
 import jp.wolfx.mceew.message.WolfxMessageRouter;
+import jp.wolfx.mceew.notification.BossBarNotice;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.websocket.WebSocketConnectionManager.DelayScheduler;
 
@@ -152,6 +153,10 @@ public class WolfxMessageProcessor {
 
         public NotificationSource source() {
             return source;
+        }
+
+        public BossBarNotice bossBar() {
+            return BossBarNotice.earthquakeList(source, snapshot.identity(), snapshot.region, snapshot.intensity);
         }
 
         public String render(String template) {

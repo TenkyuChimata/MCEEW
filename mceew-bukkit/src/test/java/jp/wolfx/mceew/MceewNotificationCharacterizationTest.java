@@ -134,6 +134,7 @@ class MceewNotificationCharacterizationTest {
         config.set("Action.broadcast", false);
         config.set("Action.title", false);
         config.set("Action.alert", false);
+        config.set("Action.bossbar", false);
 
         MceewCharacterizationSupport.Harness regional =
                 MceewCharacterizationSupport.harness(config);
@@ -161,12 +162,35 @@ class MceewNotificationCharacterizationTest {
         config.set("Action.broadcast", false);
         MceewCharacterizationSupport.Harness harness =
                 MceewCharacterizationSupport.harness(config);
+        updateBothLists(harness);
+        assertEquals(2, harness.console.size());
+        assertEquals(harness.console, harness.player.chat);
+        assertEquals(2, harness.bars.size());
+        assertTrue(harness.player.titles.isEmpty());
+        assertTrue(harness.player.sounds.isEmpty());
+    }
+
+    @Test
+    void earthquakeListUpdatesSupportBossBarsWithoutChat() {
+        YamlConfiguration config = MceewCharacterizationSupport.defaultConfiguration();
+        config.set("Action.list_broadcast", false);
+        MceewCharacterizationSupport.Harness harness = MceewCharacterizationSupport.harness(config);
+        updateBothLists(harness);
+        assertEquals(2, harness.bars.size());
+        assertTrue(harness.console.isEmpty());
+        assertTrue(harness.player.chat.isEmpty());
+        harness.routeFresh("sc_eew");
+        assertEquals(1, harness.player.chat.size());
+    }
+
+    private static void updateBothLists(MceewCharacterizationSupport.Harness harness) {
         JsonObject jma = MceewCharacterizationSupport.fixture("jma_eqlist");
         JsonObject cenc = MceewCharacterizationSupport.fixture("cenc_eqlist");
         cenc.getAsJsonObject("No1").addProperty("type", "automatic");
 
         harness.route(jma.toString());
         harness.route(cenc.toString());
+        assertTrue(harness.bars.isEmpty(), "First values only seed the caches");
         jma.addProperty("md5", "11111111111111111111111111111111");
         jma.getAsJsonObject("No1").addProperty("max_lpgm", "0");
         cenc.addProperty("md5", "22222222222222222222222222222222");
@@ -174,10 +198,6 @@ class MceewNotificationCharacterizationTest {
         harness.route(jma.toString());
         harness.route(cenc.toString());
 
-        assertEquals(2, harness.console.size());
-        assertEquals(harness.console, harness.player.chat);
-        assertTrue(harness.player.titles.isEmpty());
-        assertTrue(harness.player.sounds.isEmpty());
     }
 
     private static void assertPermissionDecision(
@@ -192,6 +212,8 @@ class MceewNotificationCharacterizationTest {
         assertEquals(expectedReceive, !harness.player.titles.isEmpty(),
                 "all=" + all + ", source=" + source);
         assertEquals(expectedReceive, !harness.player.sounds.isEmpty(),
+                "all=" + all + ", source=" + source);
+        assertEquals(expectedReceive, !harness.bars.isEmpty(),
                 "all=" + all + ", source=" + source);
         assertEquals(1, harness.console.size(),
                 "console does not consult player permissions");

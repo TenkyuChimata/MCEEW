@@ -38,8 +38,23 @@ class MceewCommandCharacterizationTest {
         assertTrue(command(harness, admin, "test", "special"));
         assertEquals("§b【テスト】§r§6臨時情報", harness.player.titles.get(0).title);
         assertEquals("§b【テスト】§r§f南海トラフ　巨大地震注意", harness.player.titles.get(0).subtitle);
-        assertTrue(harness.player.chat.get(0).contains("南海トラフ地震臨時情報（巨大地震注意）　発表"));
+        assertTrue(harness.player.chat.get(0).contains("特別地震情報　発表\n§6南海トラフ地震臨時情報（巨大地震注意）"));
         assertTrue(harness.player.chat.get(0).contains("2024-08-08 19:15:00 JST"));
+    }
+
+    @Test
+    void testCommandsFormatIssueAndOriginTimesWithoutChangingTheRawReportTime() {
+        var config = MceewCharacterizationSupport.defaultConfiguration();
+        config.set("time_format", "HH:mm:ss");
+        for (String source : List.of("Alert", "Fjea", "Cwa")) {
+            config.set("Message." + source + ".broadcast", "%issued_time%|%origin_time%|%report_time%");
+        }
+        var harness = MceewCharacterizationSupport.harness(config);
+        CommandSender sender = MceewCharacterizationSupport.sender(true, new ArrayList<>());
+        for (String key : List.of("alert", "fj", "cwa")) command(harness, sender, "test", key);
+        assertTrue(harness.player.chat.get(0).endsWith("16:14:18|16:10:08|2024/01/01 16:14:18"));
+        assertTrue(harness.player.chat.get(2).endsWith("13:27:40|13:26:28|2024-02-29 13:27:40"));
+        assertTrue(harness.player.chat.get(4).endsWith("07:58:27|07:58:10|2024-04-03 07:58:27"));
     }
 
     @Test

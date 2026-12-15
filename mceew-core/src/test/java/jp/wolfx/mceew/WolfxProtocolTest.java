@@ -25,6 +25,9 @@ class WolfxProtocolTest {
             RealtimeEewEvent first = fresh(frame);
             assertEquals(id, first.getEventId());
             assertEquals(id, render(first, "%event_id%"));
+            assertEquals(frame.get("ID").getAsString(), render(first, "%warning_id%"));
+            assertEquals(first.getReportTime().substring(11), render(first, "%issued_time%"));
+            if ("sc_eew".equals(feed)) assertEquals("", render(first, "{?深度 %depth%}"));
             assertEquals(Outcome.IGNORED, send(frame));
             frame.addProperty("ReportNum", 2);
             if ("fj_eew".equals(feed)) {
@@ -88,16 +91,44 @@ class WolfxProtocolTest {
         JmaEewEvent warning = (JmaEewEvent) fresh(recordedReport("plum_warning"));
         assertEquals("一般向け緊急地震速報|石川県能登|仮定値|仮定値",
                 render(warning, "%code_type%|%warn_areas%|%depth%|%mag%"));
+        assertEquals("37.4|137.4|", render(warning, "%lat%|%lon%|%coordinates%"));
         JmaEewEvent level = (JmaEewEvent) fresh(recordedReport("level_method"));
         assertEquals("検知|不明|仮定値", render(level, "%origin_label%|%mag%|%depth%"));
+        assertEquals("", render(level, "%coordinates%"));
         JmaEewEvent live = (JmaEewEvent) fresh(recordedReport("jma_eew"));
         assertTrue(live.isFinalReport());
         assertEquals("発生|3.7", render(live, "%origin_label%|%mag%"));
+        assertEquals("23:10:02|2026/12/07 23:10:02", render(live, "%issued_time%|%report_time%"));
         JmaEewEvent finalReport = (JmaEewEvent) fresh(recordedReport("forecast_final"));
+        assertEquals("石川県能登、富山県西部 ほか38地域", render(finalReport, "%area_summary%"));
         assertTrue(render(finalReport, "%warn_areas%").endsWith("ほか32地域"));
         String all = render(finalReport, "%all_warn_areas%");
         assertEquals(40, all.split("、").length);
         assertTrue(all.endsWith("宮城県中部"));
+    }
+
+    @Test
+    void jmaEarthquakeReportDepthCategoriesAreDistinctFromEewPlaceholders() {
+        JsonObject list = recordedReport("jma_eqlist");
+        JsonObject head = list.getAsJsonObject("No1");
+        head.addProperty("depth", "0km");
+        assertEquals("ごく浅い", new EarthquakeInfoCache.JmaSnapshot(list, head, "HH:mm").format("%depth%"));
+        head.addProperty("depth", "700km");
+        assertEquals("700km以上", new EarthquakeInfoCache.JmaSnapshot(list, head, "HH:mm").format("%depth%"));
+        head.addProperty("depth", "不明");
+        assertEquals("", new EarthquakeInfoCache.JmaSnapshot(list, head, "HH:mm").format("{?深さ %depth%}"));
+    }
+
+    @Test
+    void cencReferenceReportKeepsFractionalIntensityAndWesternLongitude() {
+        JsonObject list = recordedReport("cenc_eqlist");
+        JsonObject head = list.getAsJsonObject("No1");
+        head.addProperty("latitude", "-24.25");
+        head.addProperty("longitude", "-67.15");
+        head.addProperty("intensity", "6.3");
+        assertEquals(Outcome.CACHE_FIRST_VALUE, send(list));
+        assertEquals("24.25°S 67.15°W|§26.3", processor.latestCencEarthquakeList().orElseThrow()
+                .render("%coordinates%|%shindo%"));
     }
 
     @Test
@@ -271,6 +302,8 @@ class WolfxProtocolTest {
         assertEquals(Outcome.CACHE_UNCHANGED, send(automatic));
         WolfxMessageProcessor.EarthquakeListPresentation latest = processor.latestCencEarthquakeList().orElseThrow();
         assertEquals("正式测定|2026-12-08 15:35:46|15:30:51", latest.render("%flag%|%report_time%|%origin_time%"));
+        assertEquals("15:35:46", latest.render("%issued_time%"));
+        assertEquals("2026-12-08", latest.render("%issued_time%", "yyyy-MM-dd"));
         assertEquals("2026-12-08", latest.render("%origin_time%", "yyyy-MM-dd"));
         reviewed.getAsJsonObject("No2").addProperty("location", "訂正");
         reviewed.addProperty("md5", "6".repeat(32));

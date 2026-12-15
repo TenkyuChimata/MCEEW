@@ -3,6 +3,8 @@ package jp.wolfx.mceew;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import jp.wolfx.mceew.scheduler.PlatformScheduler;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BossBar;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -96,13 +98,19 @@ final class MceewCharacterizationSupport {
         final BukkitMceewCommand command;
         final RecordingPlayer player = new RecordingPlayer();
         final List<String> console = new ArrayList<>();
+        final List<RecordedBar> bars = new ArrayList<>();
+        final ImmediateScheduler scheduler = new ImmediateScheduler(player.proxy);
+        final BukkitNotificationDispatcher dispatcher;
         final YamlConfiguration configuration;
 
         private Harness(YamlConfiguration configuration) {
             this.configuration = configuration;
-            ImmediateScheduler scheduler = new ImmediateScheduler(player.proxy);
-            BukkitNotificationDispatcher dispatcher = new BukkitNotificationDispatcher(
-                    scheduler, Logger.getLogger("MCEEW-characterization"), console::add);
+            dispatcher = new BukkitNotificationDispatcher(
+                    scheduler, Logger.getLogger("MCEEW-characterization"), console::add, () -> {
+                        RecordedBar bar = new RecordedBar();
+                        bars.add(bar);
+                        return bar.proxy;
+                    });
             runtime = new BukkitMceewRuntime(
                     new EarthquakeInfoCache(), dispatcher);
             reloadRuntimeConfiguration();
@@ -232,8 +240,41 @@ final class MceewCharacterizationSupport {
         }
     }
 
+    static final class RecordedBar {
+        String title;
+        BarColor color;
+        double progress;
+        Player owner;
+        final BossBar proxy = (BossBar) Proxy.newProxyInstance(
+                BossBar.class.getClassLoader(), new Class<?>[]{BossBar.class},
+                (instance, method, arguments) -> {
+                    switch (method.getName()) {
+                        case "setTitle": title = (String) arguments[0]; break;
+                        case "setColor": color = (BarColor) arguments[0]; break;
+                        case "setProgress": progress = (double) arguments[0]; break;
+                        case "addPlayer": owner = (Player) arguments[0]; break;
+                        case "removeAll": owner = null; break;
+                        default: throw new AssertionError(method);
+                    }
+                    return null;
+                });
+    }
+
+    static final class Timer {
+        final long ticks;
+        final Runnable task;
+        boolean cancelled;
+
+        Timer(long ticks, Runnable task) {
+            this.ticks = ticks;
+            this.task = task;
+        }
+    }
+
     static final class ImmediateScheduler implements PlatformScheduler {
         private final Player player;
+        final List<Timer> timers = new ArrayList<>();
+        boolean folia;
 
         ImmediateScheduler(Player player) {
             this.player = player;
@@ -241,7 +282,7 @@ final class MceewCharacterizationSupport {
 
         @Override
         public boolean isFolia() {
-            return false;
+            return folia;
         }
 
         @Override
@@ -253,6 +294,14 @@ final class MceewCharacterizationSupport {
         public TaskHandle runAsyncDelayed(Runnable task, long delay, TimeUnit unit) {
             return () -> {
             };
+        }
+
+        @Override
+        public TaskHandle runPlayerDelayed(Player owner, Runnable task, long ticks) {
+            if (owner != player) throw new AssertionError("Wrong player scheduler");
+            Timer timer = new Timer(ticks, task);
+            timers.add(timer);
+            return () -> timer.cancelled = true;
         }
 
         @Override

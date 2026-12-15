@@ -369,13 +369,11 @@ final class BungeeConfigLoader {
 
     private static void rejectUnsupported(Map<?, ?> raw, String path)
             throws BungeeConfigException {
-        if (raw.containsKey("alert")) {
-            throw new BungeeConfigException(
-                    path + ".alert is not supported on BungeeCord/Waterfall");
-        }
-        if (raw.containsKey("sound")) {
-            throw new BungeeConfigException(
-                    path + ".sound is not supported on BungeeCord/Waterfall");
+        for (String key : List.of("alert", "sound", "bossbar")) {
+            if (raw.containsKey(key)) {
+                throw new BungeeConfigException(
+                        path + "." + key + " is not supported on BungeeCord/Waterfall");
+            }
         }
     }
 

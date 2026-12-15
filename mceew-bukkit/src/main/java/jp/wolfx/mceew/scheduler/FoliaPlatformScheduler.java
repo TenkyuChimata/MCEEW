@@ -26,6 +26,7 @@ final class FoliaPlatformScheduler implements PlatformScheduler {
     private final Method globalCancelTasks;
     private final Method entityGetScheduler;
     private final Method entityRun;
+    private final Method entityRunDelayed;
 
     FoliaPlatformScheduler(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -57,6 +58,8 @@ final class FoliaPlatformScheduler implements PlatformScheduler {
             entityGetScheduler = entityType.getMethod("getScheduler");
             entityRun = entitySchedulerType.getMethod(
                     "run", Plugin.class, Consumer.class, Runnable.class);
+            entityRunDelayed = entitySchedulerType.getMethod(
+                    "runDelayed", Plugin.class, Consumer.class, Runnable.class, long.class);
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException("Unable to initialize the Folia scheduler adapter", exception);
         }
@@ -77,6 +80,14 @@ final class FoliaPlatformScheduler implements PlatformScheduler {
         Object scheduled = invoke(
                 asyncRunDelayed, asyncScheduler, plugin, taskConsumer(task), delay, unit);
         return () -> invoke(scheduledTaskCancel, scheduled);
+    }
+
+    @Override
+    public TaskHandle runPlayerDelayed(Player player, Runnable task, long ticks) {
+        Object scheduler = invoke(entityGetScheduler, player);
+        Object scheduled = invoke(entityRunDelayed, scheduler, plugin, taskConsumer(task), null, ticks);
+        // A player who has already left has no entity scheduler. Quit also clears their bars.
+        return scheduled == null ? () -> { } : () -> invoke(scheduledTaskCancel, scheduled);
     }
 
     @Override

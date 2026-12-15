@@ -104,6 +104,7 @@ final class EarthquakeInfoCache {
         final String reportTime;
         final String defaultFormat;
         final ZonedDateTime origin;
+        final ZonedDateTime issued;
         final String region;
         final String magnitude;
         final String latitude;
@@ -121,9 +122,9 @@ final class EarthquakeInfoCache {
                 throw new IllegalArgumentException("Earthquake list head has no event or time");
             }
             reportTime = jma ? "" : WolfxFields.knownText(row, "ReportTime");
-            if (!reportTime.isEmpty()) {
-                EarthquakeTimeFormatter.parse(reportTime, EarthquakeTimeFormatter.CHINA_TIME);
-            }
+            issued = reportTime.isEmpty() ? null
+                    : EarthquakeTimeFormatter.parse(reportTime, EarthquakeTimeFormatter.CHINA_TIME)
+                            .atZone(ZoneId.of("Asia/Shanghai"));
             defaultFormat = outputFormat;
             if (rawTime.isEmpty()) {
                 origin = null;
@@ -141,7 +142,11 @@ final class EarthquakeInfoCache {
             magnitude = WolfxFields.text(row, "magnitude");
             latitude = WolfxFields.text(row, "latitude");
             longitude = WolfxFields.text(row, "longitude");
-            depth = LegacyTextFormatter.depthKilometers(WolfxFields.text(row, "depth"));
+            String reportedDepth = LegacyTextFormatter.depthKilometers(WolfxFields.text(row, "depth"));
+            // JMA earthquake information encodes depth categories at the two endpoints.
+            if (jma && "0km".equals(reportedDepth)) depth = "ごく浅い";
+            else if (jma && "700km".equals(reportedDepth)) depth = "700km以上";
+            else depth = reportedDepth;
             intensity = WolfxFields.text(row, jma ? "shindo" : "intensity");
             displayIntensity = jma ? LegacyTextFormatter.shindo(intensity) : LegacyTextFormatter.intensity(intensity);
         }
@@ -184,9 +189,22 @@ final class EarthquakeInfoCache {
         }
 
         @Override
+        String format(String template) {
+            return render(template, defaultFormat, LegacyTextFormatter.excerpt(info, 60, "全文 /eew info jma"));
+        }
+
+        // Explicit /eew info queries use the administrator's current time format and the full comment.
+        @Override
         String format(String template, String outputFormat) {
+            return render(template, outputFormat, info);
+        }
+
+        private String render(String template, String outputFormat, String summary) {
             return PlaceholderRenderer.render(template,
                     "%event_id%", eventId, "%origin_time%", displayTime(outputFormat), "%region%", region,
+                    "%region_summary%", LegacyTextFormatter.compact(region, 24), "%info_summary%", summary,
+                    "%coordinates%", LegacyTextFormatter.coordinates(latitude, longitude),
+                    "%depth_separator%", LegacyTextFormatter.depthSeparator(magnitude, depth),
                     "%mag%", magnitude, "%depth%", depth, "%lat%", latitude, "%lon%", longitude,
                     "%shindo%", displayIntensity, "%report_title%", title, "%info%", info, "%max_lpgm%", maxLpgm);
         }
@@ -215,6 +233,10 @@ final class EarthquakeInfoCache {
         String format(String template, String outputFormat) {
             return PlaceholderRenderer.render(template,
                     "%event_id%", eventId, "%flag%", type, "%report_time%", reportTime,
+                    "%issued_time%", issued == null ? "" : issued.format(DateTimeFormatter.ofPattern(outputFormat)),
+                    "%region_summary%", LegacyTextFormatter.compact(region, 24),
+                    "%coordinates%", LegacyTextFormatter.coordinates(latitude, longitude),
+                    "%depth_separator%", LegacyTextFormatter.depthSeparator(magnitude, depth),
                     "%origin_time%", displayTime(outputFormat), "%region%", region, "%mag%", magnitude,
                     "%depth%", depth, "%lat%", latitude, "%lon%", longitude, "%shindo%", displayIntensity);
         }

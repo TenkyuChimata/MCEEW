@@ -4,6 +4,8 @@ import com.google.inject.Inject;
 import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Plugin;
@@ -181,6 +183,19 @@ public final class MCEEWVelocity {
                 logger.info("MCEEW Velocity operational runtime is disabled by configuration.");
             }
         }
+    }
+
+    @Subscribe
+    public void onDisconnect(DisconnectEvent event) {
+        VelocityMceewRuntime runtime = operationalRuntime;
+        if (runtime != null) runtime.clearBossBars(event.getPlayer());
+    }
+
+    @Subscribe
+    public void onServerSwitch(ServerPostConnectEvent event) {
+        // The new backend may have a different target, channel policy or permissions.
+        VelocityMceewRuntime runtime = operationalRuntime;
+        if (runtime != null) runtime.clearBossBars(event.getPlayer());
     }
 
     @Subscribe

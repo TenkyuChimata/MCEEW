@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import jp.wolfx.mceew.format.LegacyTextFormatter;
 import jp.wolfx.mceew.format.PlaceholderRenderer;
 import jp.wolfx.mceew.notification.NotificationSource;
 
@@ -13,7 +14,8 @@ public final class JmaBulletin {
             "screen_title", "screen_subtitle", "product", "report_id", "report_time", "report_title", "event_ids",
             "areas", "all_areas", "changes", "primary_areas", "screen_area", "screen_action", "first_wave", "forecast_height", "observed", "estimated",
             "observed_first_wave", "estimated_first_wave", "station", "reason",
-            "valid_until", "official_until", "comment", "kind", "code", "label", "text", "notice", "next", "appendix");
+            "valid_until", "official_until", "comment", "kind", "code", "label", "text", "notice", "next", "appendix",
+            "comment_summary", "text_summary", "notice_summary", "next_summary", "other_levels", "num", "target_time");
     private final NotificationSource source;
     private final boolean prominent;
     private final boolean test;
@@ -55,11 +57,14 @@ public final class JmaBulletin {
         if (source == NotificationSource.JMA_TSUNAMI) {
             example = new Builder(source, "津波警報", "発表", "§c")
                     .put("product", "VTSE41").put("areas", "テスト沿岸").put("primary_areas", "テスト沿岸")
-                    .put("screen_action", "発表").put("screen_area", "テスト沿岸").put("forecast_height", "テスト沿岸 ３ｍ");
+                    .put("screen_action", "発表").put("screen_area", "テスト沿岸").put("forecast_height", "テスト沿岸 ３ｍ")
+                    .put("first_wave", "テスト沿岸 2024-08-08 19:30:00 JST")
+                    .warningComment("テスト用の例です。実際の発表ではありません。");
         } else if (source == NotificationSource.JMA_SPECIAL_EQ) {
             // Leave room on both screen lines for the mandatory test prefix.
             example = new Builder(source, "南海トラフ地震臨時情報（巨大地震注意）", "発表", "§6")
                     .put("product", "VYSE50").put("kind", "南海トラフ地震臨時情報").put("label", "巨大地震注意")
+                    .put("code", "130").put("text", "テスト用の例です。実際の発表ではありません。")
                     .put("screen_title", "臨時情報").put("screen_subtitle", "南海トラフ　巨大地震注意");
         } else {
             throw new IllegalArgumentException("Unknown JMA bulletin source: " + source);
@@ -87,8 +92,26 @@ public final class JmaBulletin {
             return this;
         }
 
+        Builder warningComment(String value) {
+            return put("comment", value).put("comment_summary", LegacyTextFormatter.excerpt(value, 28, ""));
+        }
+
         JmaBulletin build(boolean prominent) {
             this.prominent = prominent;
+            if (source == NotificationSource.JMA_TSUNAMI) {
+                // A regional update with a deadline can already occupy eight lines.
+                if (!fields.getOrDefault("changes", "").isEmpty() && !fields.getOrDefault("official_until", "").isEmpty()) {
+                    fields.remove("comment_summary");
+                }
+            } else {
+                put("notice_summary", LegacyTextFormatter.excerpt(fields.get("notice"), 28, "全文参照"));
+                if (!"取消".equals(fields.get("action"))) {
+                    put("next_summary", LegacyTextFormatter.excerpt(fields.get("next"), 28, "全文参照"));
+                    // Leave room for the other seven lines, including a long headline.
+                    boolean busy = !fields.get("notice_summary").isEmpty() && !fields.get("next_summary").isEmpty();
+                    put("text_summary", LegacyTextFormatter.excerpt(fields.get("text"), busy ? 52 : 70, ""));
+                }
+            }
             return new JmaBulletin(this);
         }
     }

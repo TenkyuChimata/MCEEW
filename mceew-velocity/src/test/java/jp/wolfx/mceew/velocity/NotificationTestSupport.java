@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
@@ -121,10 +122,12 @@ final class NotificationTestSupport {
         private final List<Component> messages = new ArrayList<>();
         private final List<Title> titles = new ArrayList<>();
         private final List<Sound> sounds = new ArrayList<>();
+        private final List<BossBar> bars = new ArrayList<>();
         private String backend;
         private ProtocolVersion protocolVersion = ProtocolVersion.MINECRAFT_1_19_3;
         private RuntimeException sendMessageFailure;
         private RuntimeException currentServerFailure;
+        private Runnable afterMessage;
 
         RecordingPlayer(
                 UUID uuid,
@@ -169,6 +172,10 @@ final class NotificationTestSupport {
             sendMessageFailure = failure;
         }
 
+        void afterNextMessage(Runnable action) {
+            afterMessage = action;
+        }
+
         void failCurrentServer(RuntimeException failure) {
             currentServerFailure = failure;
         }
@@ -189,6 +196,10 @@ final class NotificationTestSupport {
             return sounds;
         }
 
+        List<BossBar> bars() {
+            return bars;
+        }
+
         @Override
         public Object invoke(Object proxy, Method method, Object[] arguments) {
             if (method.getDeclaringClass() == Object.class) {
@@ -197,6 +208,8 @@ final class NotificationTestSupport {
             switch (method.getName()) {
                 case "getUniqueId":
                     return uuid;
+                case "isActive":
+                    return true;
                 case "getUsername":
                     return username;
                 case "hasPermission":
@@ -221,12 +234,23 @@ final class NotificationTestSupport {
                         throw sendMessageFailure;
                     }
                     messages.add((Component) arguments[0]);
+                    if (afterMessage != null) {
+                        Runnable action = afterMessage;
+                        afterMessage = null;
+                        action.run();
+                    }
                     return null;
                 case "showTitle":
                     titles.add((Title) arguments[0]);
                     return null;
                 case "playSound":
                     sounds.add((Sound) arguments[0]);
+                    return null;
+                case "showBossBar":
+                    bars.add((BossBar) arguments[0]);
+                    return null;
+                case "hideBossBar":
+                    bars.remove(arguments[0]);
                     return null;
                 default:
                     return TestVelocityApi.defaultValue(method.getReturnType());

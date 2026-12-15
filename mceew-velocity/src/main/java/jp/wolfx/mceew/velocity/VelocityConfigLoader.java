@@ -209,7 +209,11 @@ final class VelocityConfigLoader {
                 optionalBooleanWithFallback(userDefaults, bundledDefaults, "title",
                         "notifications.defaults.title"),
                 optionalBooleanWithFallback(userDefaults, bundledDefaults, "alert",
-                        "notifications.defaults.alert"));
+                        "notifications.defaults.alert"),
+                optionalBooleanWithFallback(userDefaults, bundledDefaults, "bossbar",
+                        "notifications.defaults.bossbar"));
+        Map<?, ?> bars = optionalMapping(userNotifications, "bossbar", "notifications.bossbar");
+        Map<?, ?> bundledBars = requireMapping(defaultNotifications, "bossbar", "bundled notifications.bossbar");
 
         Map<?, ?> userSources = optionalMapping(
                 userNotifications, "sources", "notifications.sources");
@@ -233,7 +237,19 @@ final class VelocityConfigLoader {
         Map<String, VelocityNotificationConfig.ServerSettings> serverSettings =
                 parseServers(root);
         return new VelocityNotificationConfig(
-                timeFormat, channelDefaults, sourceSettings, serverSettings, targets);
+                timeFormat, channelDefaults,
+                positiveBarSetting(bars, bundledBars, "duration_seconds"),
+                positiveBarSetting(bars, bundledBars, "max_per_player"),
+                sourceSettings, serverSettings, targets);
+    }
+
+    private static int positiveBarSetting(Map<?, ?> user, Map<?, ?> bundled, String key)
+            throws VelocityConfigException {
+        Object value = user.containsKey(key) ? user.get(key) : bundled.get(key);
+        if (!(value instanceof Integer number) || number < 1) {
+            throw new VelocityConfigException("notifications.bossbar." + key + " must be a positive integer");
+        }
+        return number;
     }
 
     private static VelocityNotificationConfig.SourceSettings parseSourceSettings(
@@ -281,11 +297,12 @@ final class VelocityConfigLoader {
         }
         if (user.containsKey("channels")) {
             throw new VelocityConfigException(
-                    path + ".channels is not supported; use " + path + ".broadcast");
+                    path + ".channels is not supported; use " + path + ".broadcast or " + path + ".bossbar");
         }
         rejectLegacyChannelKeys(user, path);
         return new VelocityChannelOverrides(
-                nullableBoolean(user, "broadcast", path + ".broadcast"), null, null);
+                nullableBoolean(user, "broadcast", path + ".broadcast"), null, null,
+                nullableBoolean(user, "bossbar", path + ".bossbar"));
     }
 
     private static VelocityTargetConfig parseTargets(Map<?, ?> root)
@@ -395,7 +412,8 @@ final class VelocityConfigLoader {
         return new VelocityChannelOverrides(
                 nullableBoolean(raw, "broadcast", path + ".broadcast"),
                 nullableBoolean(raw, "title", path + ".title"),
-                nullableBoolean(raw, "alert", path + ".alert"));
+                nullableBoolean(raw, "alert", path + ".alert"),
+                nullableBoolean(raw, "bossbar", path + ".bossbar"));
     }
 
     private static void validateSourceKeys(Map<?, ?> raw, String path)

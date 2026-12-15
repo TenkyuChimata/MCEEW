@@ -1,14 +1,13 @@
 package jp.wolfx.mceew.velocity;
 
+import com.velocitypowered.api.proxy.Player;
 import java.util.Objects;
 import jp.wolfx.mceew.VelocityMessageProcessor;
-import jp.wolfx.mceew.notification.EewExample;
-import jp.wolfx.mceew.message.JmaEewEvent;
+import jp.wolfx.mceew.jma.JmaBulletin;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
-import jp.wolfx.mceew.notification.NotificationIntent;
+import jp.wolfx.mceew.notification.EewExample;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
-import jp.wolfx.mceew.jma.JmaBulletin;
 import jp.wolfx.mceew.notification.NotificationSource;
 
 /** Converts fresh/cache-changed processing results into deferred notification events. */
@@ -42,25 +41,21 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
         }
         EewExample example = EewExample.forCommand(sourceKey);
         if (example == null) throw new IllegalArgumentException("Unknown test source: " + sourceKey);
-        VelocityNotificationEvent.DeliveryStyle style = example.isJma()
-                ? VelocityNotificationEvent.DeliveryStyle.JMA : VelocityNotificationEvent.DeliveryStyle.REGIONAL;
-        VelocityNotificationEvent event = deferred(example.source(), style, channels -> example.notice(
+        VelocityNotificationEvent event = new VelocityNotificationEvent(example.source(), channels -> example.notice(
                 config.timeFormat(), config.source(example.source()).profile(), channels.chat(), channels.title(), channels.sound()));
         return dispatcher.dispatchTest(event, EewExample.WARNING);
     }
 
     private VelocityNotificationEvent bulletin(JmaBulletin notice) {
         NotificationSource source = notice.source();
-        return deferred(source, VelocityNotificationEvent.DeliveryStyle.REGIONAL, channels -> NotificationIntentFactory.fromBulletin(
+        return new VelocityNotificationEvent(source, channels -> NotificationIntentFactory.fromBulletin(
                 notice, config.source(source).profile(), channels.chat(), channels.title(), channels.sound()));
     }
 
     private VelocityNotificationEvent realtime(RealtimeEewEvent event) {
         NotificationSource source = event.notificationSource();
         NotificationProfile profile = config.source(source).profile();
-        VelocityNotificationEvent.DeliveryStyle style = event instanceof JmaEewEvent
-                ? VelocityNotificationEvent.DeliveryStyle.JMA : VelocityNotificationEvent.DeliveryStyle.REGIONAL;
-        return deferred(source, style, channels -> NotificationIntentFactory.fromRealtime(
+        return new VelocityNotificationEvent(source, channels -> NotificationIntentFactory.fromRealtime(
                 event, config.timeFormat(), channels.chat(), channels.title(), channels.sound(), profile));
     }
 
@@ -69,42 +64,16 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
     ) {
         NotificationSource source = presentation.source();
         String template = config.source(source).earthquakeListTemplate();
-        return deferred(source, VelocityNotificationEvent.DeliveryStyle.EARTHQUAKE_LIST,
-                channels -> NotificationIntentFactory.earthquakeList(
-                        source, true, channels.chat(), () -> presentation.render(template))
-                        .orElse(null));
+        return new VelocityNotificationEvent(source,
+                channels -> NotificationIntentFactory.earthquakeList(presentation, channels.chat(), template));
     }
 
-    private static VelocityNotificationEvent deferred(
-            NotificationSource source,
-            VelocityNotificationEvent.DeliveryStyle style,
-            IntentBuilder builder
-    ) {
-        return new VelocityNotificationEvent() {
-            @Override
-            public NotificationSource source() {
-                return source;
-            }
-
-            @Override
-            public DeliveryStyle deliveryStyle() {
-                return style;
-            }
-
-            @Override
-            public NotificationIntent build(VelocityChannelPolicy channels) {
-                return builder.build(channels);
-            }
-        };
+    void clearBossBars(Player player) {
+        dispatcher.clearBossBars(player);
     }
 
     @Override
     public void close() {
         dispatcher.close();
-    }
-
-    @FunctionalInterface
-    private interface IntentBuilder {
-        NotificationIntent build(VelocityChannelPolicy channels);
     }
 }

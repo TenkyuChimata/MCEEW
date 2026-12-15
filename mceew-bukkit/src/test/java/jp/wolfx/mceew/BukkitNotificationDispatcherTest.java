@@ -26,7 +26,7 @@ class BukkitNotificationDispatcherTest {
     void jmaBroadcastOnlyDeliversConsoleAndPermittedPlayerChat() {
         DispatcherHarness harness = new DispatcherHarness(1);
 
-        harness.dispatcher.deliverJma(() -> jma(true, false, false, "mceew:jma"));
+        harness.dispatcher.deliver(jma(true, false, false, "mceew:jma"));
 
         assertEquals(List.of("chat:region"), harness.console);
         assertEquals(List.of("chat:region"), harness.player(0).chat);
@@ -40,7 +40,7 @@ class BukkitNotificationDispatcherTest {
     void jmaTitleOnlyPreservesTextAndTimings() {
         DispatcherHarness harness = new DispatcherHarness(1);
 
-        harness.dispatcher.deliverJma(() -> jma(false, true, false, "mceew:jma"));
+        harness.dispatcher.deliver(jma(false, true, false, "mceew:jma"));
 
         assertTrue(harness.console.isEmpty());
         assertTrue(harness.player(0).chat.isEmpty());
@@ -58,7 +58,7 @@ class BukkitNotificationDispatcherTest {
     void jmaSoundOnlyPreservesValidKeyVolumeAndPitch() {
         DispatcherHarness harness = new DispatcherHarness(1);
 
-        harness.dispatcher.deliverJma(() -> jma(false, false, true, "mceew:jma"));
+        harness.dispatcher.deliver(jma(false, false, true, "mceew:jma"));
 
         assertTrue(harness.console.isEmpty());
         assertEquals(1, harness.player(0).sounds.size());
@@ -73,7 +73,7 @@ class BukkitNotificationDispatcherTest {
     void jmaAllActionsDisabledStillIteratesButDoesNotQueryPermission() {
         DispatcherHarness harness = new DispatcherHarness(1);
 
-        harness.dispatcher.deliverJma(() -> jma(false, false, false, "mceew:jma"));
+        harness.dispatcher.deliver(jma(false, false, false, "mceew:jma"));
 
         assertEquals(1, harness.scheduler.forEachPlayerCalls);
         assertTrue(harness.player(0).permissionQueries.isEmpty());
@@ -87,7 +87,7 @@ class BukkitNotificationDispatcherTest {
     void jmaChecksPermissionIndependentlyForEveryEnabledChannel() {
         DispatcherHarness harness = new DispatcherHarness(1);
 
-        harness.dispatcher.deliverJma(() -> jma(true, true, true, "mceew:jma"));
+        harness.dispatcher.deliver(jma(true, true, true, "mceew:jma"));
 
         assertEquals(List.of(
                         "mceew.notify.all", "mceew.notify.jma.alert",
@@ -100,9 +100,7 @@ class BukkitNotificationDispatcherTest {
     void regionalAllActionsDisabledStillPerformsOnePermissionDecision() {
         DispatcherHarness harness = new DispatcherHarness(1);
 
-        harness.dispatcher.deliverRegional(
-                NotificationSource.SICHUAN_EEW,
-                () -> regional(false, false, false, "mceew:regional"));
+        harness.dispatcher.deliver(regional(false, false, false, "mceew:regional"));
 
         assertEquals(List.of("mceew.notify.all", "mceew.notify.sc"),
                 harness.player(0).permissionQueries);
@@ -117,9 +115,8 @@ class BukkitNotificationDispatcherTest {
         DispatcherHarness harness = new DispatcherHarness(1);
         harness.player(0).permissions.put("mceew.notify.sc", false);
 
-        assertDoesNotThrow(() -> harness.dispatcher.deliverRegional(
-                NotificationSource.SICHUAN_EEW,
-                () -> regionalWithRegion(false, true, false, "mceew:regional", "$1")));
+        assertDoesNotThrow(() -> harness.dispatcher.deliver(
+                regionalWithRegion(false, true, false, "mceew:regional", "$1")));
 
         assertEquals(List.of("mceew.notify.all", "mceew.notify.sc"),
                 harness.player(0).permissionQueries);
@@ -131,9 +128,7 @@ class BukkitNotificationDispatcherTest {
         DispatcherHarness harness = new DispatcherHarness(1);
         harness.player(0).permissions.put("mceew.notify.all", false);
 
-        harness.dispatcher.deliverRegional(
-                NotificationSource.SICHUAN_EEW,
-                () -> regional(true, false, false, "mceew:regional"));
+        harness.dispatcher.deliver(regional(true, false, false, "mceew:regional"));
 
         assertEquals(List.of("chat:region"), harness.console);
         assertTrue(harness.player(0).chat.isEmpty());
@@ -145,9 +140,7 @@ class BukkitNotificationDispatcherTest {
     void invalidSoundWarnsOnceAcrossPlayersAndSkipsPlayback() {
         DispatcherHarness harness = new DispatcherHarness(2);
 
-        harness.dispatcher.deliverRegional(
-                NotificationSource.SICHUAN_EEW,
-                () -> regional(false, false, true, "BAD SOUND"));
+        harness.dispatcher.deliver(regional(false, false, true, "BAD SOUND"));
 
         assertTrue(harness.player(0).sounds.isEmpty());
         assertTrue(harness.player(1).sounds.isEmpty());
@@ -160,7 +153,7 @@ class BukkitNotificationDispatcherTest {
         NotificationIntent intent = earthquakeList(
                 NotificationSource.JMA_EARTHQUAKE_LIST, "list-message");
 
-        harness.dispatcher.deliverEarthquakeList(intent);
+        harness.dispatcher.deliver(intent);
 
         assertEquals(List.of("list-message"), harness.console);
         assertEquals(List.of("list-message"), harness.player(0).chat);
@@ -180,7 +173,7 @@ class BukkitNotificationDispatcherTest {
 
         assertFalse(noRealtimeBroadcast.isConsoleDelivery());
         assertTrue(list.isConsoleDelivery());
-        harness.dispatcher.deliverEarthquakeList(list);
+        harness.dispatcher.deliver(list);
 
         assertEquals(List.of("cenc-list"), harness.console);
         assertEquals(List.of("cenc-list"), harness.player(0).chat);
@@ -198,9 +191,7 @@ class BukkitNotificationDispatcherTest {
     void playerOperationsDelegateToPlatformSchedulerEnumeration() {
         DispatcherHarness harness = new DispatcherHarness(2);
 
-        harness.dispatcher.deliverRegional(
-                NotificationSource.SICHUAN_EEW,
-                () -> regional(false, true, false, "mceew:regional"));
+        harness.dispatcher.deliver(regional(false, true, false, "mceew:regional"));
 
         assertEquals(1, harness.scheduler.forEachPlayerCalls);
         assertEquals(0, harness.scheduler.runGlobalCalls,
@@ -270,9 +261,7 @@ class BukkitNotificationDispatcherTest {
         harness.player(0).permissions.put("mceew.notify.all", all);
         harness.player(0).permissions.put("mceew.notify.sc", source);
 
-        harness.dispatcher.deliverRegional(
-                NotificationSource.SICHUAN_EEW,
-                () -> regional(true, false, false, "mceew:regional"));
+        harness.dispatcher.deliver(regional(true, false, false, "mceew:regional"));
 
         assertEquals(expectedReceive, !harness.player(0).chat.isEmpty(),
                 "all=" + all + ", source=" + source);
@@ -314,7 +303,7 @@ class BukkitNotificationDispatcherTest {
                 }
             });
             dispatcher = new BukkitNotificationDispatcher(
-                    scheduler, logger, console::add);
+                    scheduler, logger, console::add, () -> { throw new AssertionError("unexpected boss bar"); });
         }
 
         private MceewCharacterizationSupport.RecordingPlayer player(int index) {
@@ -345,6 +334,11 @@ class BukkitNotificationDispatcherTest {
         public TaskHandle runAsyncDelayed(Runnable task, long delay, TimeUnit unit) {
             return () -> {
             };
+        }
+
+        @Override
+        public TaskHandle runPlayerDelayed(Player player, Runnable task, long ticks) {
+            throw new AssertionError("A disabled boss bar must not schedule tasks");
         }
 
         @Override

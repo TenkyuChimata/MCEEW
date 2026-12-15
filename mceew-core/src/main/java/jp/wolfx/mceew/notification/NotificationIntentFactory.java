@@ -1,6 +1,9 @@
 package jp.wolfx.mceew.notification;
 
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Supplier;
+import jp.wolfx.mceew.WolfxMessageProcessor.EarthquakeListPresentation;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
 import jp.wolfx.mceew.jma.JmaBulletin;
@@ -8,8 +11,6 @@ import jp.wolfx.mceew.message.FujianEewEvent;
 import jp.wolfx.mceew.message.JmaEewEvent;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.message.RegionalEewEvent;
-import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Applies the existing Action gates and constructs platform-neutral notification intents.
@@ -42,10 +43,25 @@ public final class NotificationIntentFactory {
             RealtimeEewEvent event, String outputTimeFormat, boolean chat, boolean title,
             boolean sound, NotificationProfile profile
     ) {
+        return realtimeChannels(event, outputTimeFormat, chat, title, sound, profile)
+                .withBossBar(BossBarNotice.realtime(event));
+    }
+
+    public static NotificationIntent earthquakeList(EarthquakeListPresentation list, boolean chat, String template) {
+        NotificationIntent.ChatNotice message = chat ? new NotificationIntent.ChatNotice(list.render(template)) : null;
+        return new NotificationIntent(list.source(), message, null, null, list.bossBar());
+    }
+
+    private static NotificationIntent realtimeChannels(
+            RealtimeEewEvent event, String outputTimeFormat, boolean chat, boolean title,
+            boolean sound, NotificationProfile profile
+    ) {
         boolean isJma = event instanceof JmaEewEvent;
-        String origin = event.isCancelled() || event.getOriginTime().isEmpty() ? "不明" : EarthquakeTimeFormatter.format(
-                isJma ? EarthquakeTimeFormatter.JMA_TIME : EarthquakeTimeFormatter.CHINA_TIME,
-                outputTimeFormat, EarthquakeTimeFormatter.sourceZone(event.notificationSource()).getId(), event.getOriginTime());
+        String pattern = isJma ? EarthquakeTimeFormatter.JMA_TIME : EarthquakeTimeFormatter.CHINA_TIME;
+        String zone = EarthquakeTimeFormatter.sourceZone(event.notificationSource()).getId();
+        String issued = EarthquakeTimeFormatter.format(pattern, outputTimeFormat, zone, event.getReportTime());
+        String origin = event.isCancelled() || event.getOriginTime().isEmpty() ? "不明"
+                : EarthquakeTimeFormatter.format(pattern, outputTimeFormat, zone, event.getOriginTime());
         String magnitude = unknownIfEmpty(event.getMagnitude());
         if (isJma) {
             JmaEewEvent jma = (JmaEewEvent) event;
@@ -56,7 +72,7 @@ public final class NotificationIntentFactory {
             if (jma.isAssumption() && numericMagnitude == 1) magnitude = "仮定値";
             if (numericDepth == 0) depth = "不明";
             if ((jma.isLevelMethod() || jma.isAssumption()) && numericDepth == 10) depth = "仮定値";
-            return jmaNotice(jma.getFlag(), event.getReportTime(), origin, event.getReportNumber(),
+            return jmaNotice(jma.getFlag(), event.getReportTime(), issued, origin, event.getReportNumber(),
                     event.getLatitude(), event.getLongitude(), event.getRegion(), magnitude, depth,
                     LegacyTextFormatter.shindo(unknownIfEmpty(jma.getMaximumIntensity())),
                     LegacyTextFormatter.jmaReportType(jma.isTraining(), jma.isAssumption(),
@@ -64,19 +80,19 @@ public final class NotificationIntentFactory {
                     chat, title, sound, profile, jma);
         }
         if (event instanceof FujianEewEvent) {
-            return fujianNotice(event.getReportTime(), origin, event.getReportNumber(),
+            return fujianNotice(event.getReportTime(), issued, origin, event.getReportNumber(),
                     event.getLatitude(), event.getLongitude(), event.getRegion(), magnitude,
                     LegacyTextFormatter.finalReportType(event.isFinalReport()), chat, title, sound,
-                    profile, event.getEventId());
+                    profile, event);
         }
         RegionalEewEvent regional = (RegionalEewEvent) event;
         String intensity = regional.getSource() == RegionalEewEvent.Source.CWA
                 ? LegacyTextFormatter.shindo(unknownIfEmpty(regional.getMaximumIntensity()))
                 : LegacyTextFormatter.intensity(regional.getMaximumIntensity());
-        return regionalNotice(event.notificationSource(), event.getReportTime(), origin,
+        return regionalNotice(event.notificationSource(), event.getReportTime(), issued, origin,
                 event.getReportNumber(), event.getLatitude(), event.getLongitude(), event.getRegion(),
-                magnitude, LegacyTextFormatter.depthKilometers(regional.getDepth()), intensity,
-                chat, title, sound, profile, event.getEventId(), regional.isCancelled());
+                magnitude, LegacyTextFormatter.depthKilometers(numberOrZero(regional.getDepth()) > 0
+                        ? regional.getDepth() : ""), intensity, chat, title, sound, profile, regional);
     }
 
     private static String unknownIfEmpty(String value) {
@@ -107,13 +123,13 @@ public final class NotificationIntentFactory {
     ) {
         boolean alert = Objects.equals(flag, "警報");
         NotificationProfile profile = alert ? alertProfile : forecastProfile;
-        return jmaNotice(flag, reportTime, originTime, reportNumber, latitude, longitude,
+        return jmaNotice(flag, reportTime, reportTime, originTime, reportNumber, latitude, longitude,
                 region, magnitude, depth, shindo, reportType, broadcastEnabled, titleEnabled,
                 alertEnabled, profile, null);
     }
 
-    private static NotificationIntent jmaNotice(
-            String flag, String reportTime, String originTime, String reportNumber, String latitude,
+    static NotificationIntent jmaNotice(
+            String flag, String reportTime, String issuedTime, String originTime, String reportNumber, String latitude,
             String longitude, String region, String magnitude, String depth, String shindo,
             String reportType, boolean broadcastEnabled, boolean titleEnabled, boolean alertEnabled,
             NotificationProfile profile, JmaEewEvent event
@@ -152,6 +168,7 @@ public final class NotificationIntentFactory {
                 "%code_type%", event == null ? "" : event.getCodeType(),
                 "%warn_areas%", event == null ? "" : event.getWarningAreas(),
                 "%forecast_areas%", event == null ? "" : event.getForecastAreas(),
+                "%area_summary%", event == null ? "" : event.getAreaSummary(),
                 "%all_warn_areas%", event == null ? "" : event.getAllWarningAreas(),
                 "%all_forecast_areas%", event == null ? "" : event.getAllForecastAreas(),
                 "%intensity_change%", event == null ? "" : event.getIntensityChange(),
@@ -159,12 +176,17 @@ public final class NotificationIntentFactory {
                 "%status_color%", color,
                 "%flag%", flag,
                 "%report_time%", reportTime,
+                "%issued_time%", issuedTime,
                 "%origin_time%", originTime,
                 "%num%", reportNumber,
                 "%lat%", latitude,
                 "%lon%", longitude,
+                "%coordinates%", event != null && (event.isLevelMethod() || event.isAssumption())
+                        ? "" : LegacyTextFormatter.coordinates(latitude, longitude),
+                "%region_summary%", LegacyTextFormatter.compact(region, 24),
                 "%region%", region,
                 "%mag%", magnitude,
+                "%depth_separator%", LegacyTextFormatter.depthSeparator(magnitude, depth),
                 "%depth%", depth,
                 "%shindo%", shindo,
                 "%type%", reportType);
@@ -186,13 +208,14 @@ public final class NotificationIntentFactory {
             boolean alertEnabled,
             NotificationProfile profile
     ) {
-        return regionalNotice(source, reportTime, originTime, reportNumber, latitude, longitude,
-                region, magnitude, depth, intensity, broadcastEnabled, titleEnabled, alertEnabled, profile, "", false);
+        return regionalNotice(source, reportTime, reportTime, originTime, reportNumber, latitude, longitude,
+                region, magnitude, depth, intensity, broadcastEnabled, titleEnabled, alertEnabled, profile, null);
     }
 
-    private static NotificationIntent regionalNotice(
+    static NotificationIntent regionalNotice(
             NotificationSource source,
             String reportTime,
+            String issuedTime,
             String originTime,
             String reportNumber,
             String latitude,
@@ -204,8 +227,9 @@ public final class NotificationIntentFactory {
             boolean broadcastEnabled,
             boolean titleEnabled,
             boolean alertEnabled,
-            NotificationProfile profile, String eventId, boolean cancelled
+            NotificationProfile profile, RegionalEewEvent event
     ) {
+        boolean cancelled = event != null && event.isCancelled();
         return realtime(
                 source,
                 broadcastEnabled,
@@ -213,16 +237,21 @@ public final class NotificationIntentFactory {
                 alertEnabled,
                 profile,
                 "%screen_title%", profile.screenTitle(source),
-                "%event_id%", eventId,
+                "%event_id%", event == null ? "" : event.getEventId(),
+                "%warning_id%", event == null ? "" : event.getWarningId(),
                 "%type%", cancelled ? "取消" : "",
                 "%status_color%", cancelled ? "§7" : "§c",
                 "%report_time%", reportTime,
+                "%issued_time%", issuedTime,
                 "%origin_time%", originTime,
                 "%num%", reportNumber,
                 "%lat%", latitude,
                 "%lon%", longitude,
+                "%coordinates%", LegacyTextFormatter.coordinates(latitude, longitude),
+                "%region_summary%", LegacyTextFormatter.compact(region, 24),
                 "%region%", region,
                 "%mag%", magnitude,
+                "%depth_separator%", LegacyTextFormatter.depthSeparator(magnitude, depth),
                 "%depth%", depth,
                 "%shindo%", intensity);
     }
@@ -241,12 +270,13 @@ public final class NotificationIntentFactory {
             boolean alertEnabled,
             NotificationProfile profile
     ) {
-        return fujianNotice(reportTime, originTime, reportNumber, latitude, longitude,
-                region, magnitude, reportType, broadcastEnabled, titleEnabled, alertEnabled, profile, "");
+        return fujianNotice(reportTime, reportTime, originTime, reportNumber, latitude, longitude,
+                region, magnitude, reportType, broadcastEnabled, titleEnabled, alertEnabled, profile, null);
     }
 
-    private static NotificationIntent fujianNotice(
+    static NotificationIntent fujianNotice(
             String reportTime,
+            String issuedTime,
             String originTime,
             String reportNumber,
             String latitude,
@@ -257,7 +287,7 @@ public final class NotificationIntentFactory {
             boolean broadcastEnabled,
             boolean titleEnabled,
             boolean alertEnabled,
-            NotificationProfile profile, String eventId
+            NotificationProfile profile, RealtimeEewEvent event
     ) {
         return realtime(
                 NotificationSource.FUJIAN_EEW,
@@ -266,13 +296,17 @@ public final class NotificationIntentFactory {
                 alertEnabled,
                 profile,
                 "%screen_title%", profile.screenTitle(NotificationSource.FUJIAN_EEW),
-                "%event_id%", eventId,
+                "%event_id%", event == null ? "" : event.getEventId(),
+                "%warning_id%", event == null ? "" : event.getWarningId(),
                 "%status_color%", "§c",
                 "%report_time%", reportTime,
+                "%issued_time%", issuedTime,
                 "%origin_time%", originTime,
                 "%num%", reportNumber,
                 "%lat%", latitude,
                 "%lon%", longitude,
+                "%coordinates%", LegacyTextFormatter.coordinates(latitude, longitude),
+                "%region_summary%", LegacyTextFormatter.compact(region, 24),
                 "%region%", region,
                 "%mag%", magnitude,
                 "%type%", reportType);

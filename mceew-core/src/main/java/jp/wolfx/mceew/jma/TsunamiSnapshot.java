@@ -85,7 +85,11 @@ final class TsunamiSnapshot {
                 .put("official_until", format(officialUntil, pattern));
         if (state.hazard() || state == State.CLEARED || state == State.NONE) {
             areas.describe(notice, pattern);
-            notice.put("text", text(data, "text")).put("comment", text(object(data, "comments"), "warning"));
+            notice.put("text", text(data, "text"));
+            String comment = text(object(data, "comments"), "warning");
+            // A cleared snapshot may retain text from the previous warning.
+            if (state.hazard()) notice.warningComment(comment);
+            else notice.put("comment", comment);
         }
         return notice;
     }
@@ -97,11 +101,13 @@ final class TsunamiSnapshot {
         JmaBulletin.Builder notice = new JmaBulletin.Builder(NotificationSource.JMA_TSUNAMI,
                 title, report.action(), cancelled ? "§7" : "§b");
         report.identify(notice, pattern);
+        notice.put("num", text(report.data, "serial"));
         if (!cancelled) {
+            notice.put("target_time", format(instant(report.data, "targetTime"), pattern));
             TsunamiAreas.sample(objects(report.data, "observed"), pattern, notice, "observed");
             TsunamiAreas.sample(objects(report.data, "estimated"), pattern, notice, "estimated");
             notice.put("station", TsunamiAreas.stationForecast(objects(report.data, "areas"), pattern))
-                    .put("comment", text(object(report.data, "comments"), "warning"));
+                    .warningComment(text(object(report.data, "comments"), "warning"));
         }
         return notice;
     }

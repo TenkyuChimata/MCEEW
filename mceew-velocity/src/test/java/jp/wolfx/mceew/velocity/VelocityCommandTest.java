@@ -156,9 +156,14 @@ class VelocityCommandTest {
             assertEquals(playerMessages + 2, player.messages().size(), source);
             assertEquals(titles + 1, player.titles().size(), source);
             assertEquals(sounds + 1, player.sounds().size(), source);
+            assertEquals("fj".equals(source) ? 0 : 1, player.bars().size(), source);
+            if (!player.bars().isEmpty()) {
+                assertTrue(LEGACY.serialize(player.bars().get(0).name()).startsWith("§b【"), source);
+            }
             assertEquals(deniedWarnings + 1, globallyDenied.messages().size(), source);
             assertTrue(globallyDenied.titles().isEmpty(), source);
             assertTrue(globallyDenied.sounds().isEmpty(), source);
+            assertTrue(globallyDenied.bars().isEmpty(), source);
             assertEquals(consoleMessages + 2,
                     harness.environment.consoleMessages().size(), source);
             assertEquals("§eWarning: This is an Earthquake Early Warning test.",
@@ -194,6 +199,7 @@ class VelocityCommandTest {
                 legacy(player.messages()));
         assertTrue(player.titles().isEmpty());
         assertTrue(player.sounds().isEmpty());
+        assertTrue(player.bars().isEmpty());
         assertEquals(2, harness.environment.consoleMessages().size());
 
         harness.command.execute(TestVelocityApi.invocation(

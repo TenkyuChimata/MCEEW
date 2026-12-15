@@ -40,6 +40,8 @@ class JmaBulletinTrackerTest {
         assertTrue(highest.render("%areas%").contains("ほか"));
         assertEquals("発表 岩手県 ほか", highest.render("%screen_action% %screen_area%"));
         assertTrue(highest.render("%primary_areas%").contains("宮城県"));
+        assertEquals("津波警報 5　津波注意報 15　津波予報 20", highest.render("%other_levels%"));
+        assertEquals("ただちに避難してください。", raised.render("%comment_summary%"));
         for (var area : major.getAsJsonArray("areas")) {
             assertTrue(info().contains(area.getAsJsonObject().get("name").getAsString()));
         }
@@ -108,6 +110,8 @@ class JmaBulletinTrackerTest {
         }, notices::add);
         JsonObject frame = tsunami("warning");
         JmaBulletin pending = send(frame).get(0);
+        String warning = frame.getAsJsonObject("comments").get("warning").getAsString();
+        assertTrue(info().contains(warning));
         Runnable superseded = timer.get();
         frame.addProperty("md5", "heartbeat-digest");
         frame.addProperty("validUntil", clock.now.plusSeconds(300).toString());
@@ -119,6 +123,7 @@ class JmaBulletinTrackerTest {
         clock.now = clock.now.plusSeconds(300);
         assertFalse(pending.isCurrent());
         assertTrue(info().contains("信頼期限切れ"));
+        assertFalse(info().contains(warning));
         timer.get().run();
         assertEquals(1, notices.size());
         assertFalse(notices.get(0).prominent());
@@ -194,7 +199,13 @@ class JmaBulletinTrackerTest {
         send(explicit);
         assertFalse(info().contains("津波なし"));
         explicit.addProperty("status", "none_reported");
-        assertTrue(send(explicit).get(0).render("%headline%").contains("発表区分「津波なし」"));
+        JmaBulletin none = send(explicit).get(0);
+        assertTrue(none.render("%headline%").contains("発表区分「津波なし」"));
+        assertTrue(none.render("%comment%").startsWith("ただちに避難してください。"));
+        assertEquals("", none.render("%comment_summary%"));
+        assertFalse(info().contains("避難"));
+        explicit.addProperty("status", "cleared");
+        assertEquals("", send(explicit).get(0).render("%comment_summary%"));
     }
 
     @Test
@@ -258,6 +269,7 @@ class JmaBulletinTrackerTest {
         assertEquals("VTSE51", changes.get(0).render("%product%"));
         JmaBulletin offshore = changes.get(1);
         assertEquals("VTSE52", offshore.render("%product%"));
+        assertEquals("3|2011-03-11 15:10:00", offshore.render("%num%|%target_time%"));
         assertTrue(offshore.render("%observed%").contains("上昇中"));
         assertTrue(offshore.render("%estimated%").contains("青森県太平洋沿岸"));
         assertTrue(offshore.render("%observed_first_wave%").contains("引き"));
@@ -318,11 +330,14 @@ class JmaBulletinTrackerTest {
             report.addProperty("status", "issued");
             report.addProperty("code", product.equals("VYSE50") ? "120" : product.equals("VYSE52") ? "200" : "");
             report.addProperty("next", "次回発表の説明");
+            report.addProperty("text", "本文です。".repeat(30));
+            report.addProperty("notice", "補足です。");
             report.addProperty("appendix", 0);
             reports.add(report);
         }
         List<JmaBulletin> issued = special(frame);
         assertEquals(4, issued.size());
+        assertEquals("本文です。".repeat(10), issued.get(0).render("%text_summary%"));
         assertTrue(issued.get(0).prominent());
         assertTrue(issued.get(0).render("%headline%").contains("巨大地震警戒"));
         assertEquals("§c南海トラフ臨時情報|巨大地震警戒",
@@ -345,6 +360,7 @@ class JmaBulletinTrackerTest {
             report.addProperty("notice", "この情報を取り消します。");
             JmaBulletin cancelled = special(frame).get(0);
             assertEquals("取消 この情報を取り消します。", cancelled.render("%action% %notice%"));
+            assertEquals("この情報を取り消します。||", cancelled.render("%notice_summary%|%text_summary%|%next_summary%"));
             assertFalse(cancelled.prominent());
             lastCancellation = cancelled;
         }

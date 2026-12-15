@@ -260,6 +260,12 @@ final class TestVelocityApi {
             }
         }
 
+        void runImmediate() {
+            for (RecordingTask task : new ArrayList<>(tasks)) {
+                if (task.delay() == 0) task.runIfScheduled();
+            }
+        }
+
         List<RecordingTask> tasks() {
             return Collections.unmodifiableList(tasks);
         }

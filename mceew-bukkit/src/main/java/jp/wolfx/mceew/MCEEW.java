@@ -27,14 +27,15 @@ public final class MCEEW extends JavaPlugin {
     private Metrics metrics;
     private final EarthquakeInfoCache earthquakeInfoCache = new EarthquakeInfoCache();
     private BukkitMceewRuntime runtime;
+    private BukkitNotificationDispatcher notificationDispatcher;
     private BukkitMceewCommand commandHandler;
 
     @Override
     public void onEnable() {
         version = getDescription().getVersion();
         platformScheduler = PlatformScheduler.create(this);
-        BukkitNotificationDispatcher notificationDispatcher =
-                new BukkitNotificationDispatcher(platformScheduler, getLogger());
+        notificationDispatcher = new BukkitNotificationDispatcher(platformScheduler, getLogger());
+        getServer().getPluginManager().registerEvents(notificationDispatcher, this);
         runtime = new BukkitMceewRuntime(earthquakeInfoCache, notificationDispatcher);
         ConfigManager configManager = ConfigManager.forPlugin(this);
         WebSocketConnectionManager.DelayScheduler delays = (task, delay, unit) ->
@@ -175,6 +176,7 @@ public final class MCEEW extends JavaPlugin {
             runtime.stopTsunamiDeadlines();
         }
         if (platformScheduler != null) {
+            notificationDispatcher.close();
             platformScheduler.cancelTasks();
         }
         if (metrics != null) {

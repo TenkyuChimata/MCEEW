@@ -10,6 +10,7 @@ public final class NotificationIntent {
     private final ChatNotice chat;
     private final TitleNotice title;
     private final SoundNotice sound;
+    private final BossBarNotice bossBar;
 
     NotificationIntent(
             NotificationSource source,
@@ -17,10 +18,24 @@ public final class NotificationIntent {
             TitleNotice title,
             SoundNotice sound
     ) {
+        this(source, chat, title, sound, null);
+    }
+
+    NotificationIntent(NotificationSource source, ChatNotice chat, TitleNotice title,
+                       SoundNotice sound, BossBarNotice bossBar) {
+        this.bossBar = bossBar;
         this.source = source;
         this.chat = chat;
         this.title = title;
         this.sound = sound;
+    }
+
+    NotificationIntent withBossBar(BossBarNotice notice) {
+        return notice == null ? this : new NotificationIntent(source, chat, title, sound, notice);
+    }
+
+    public BossBarNotice getBossBar() {
+        return bossBar;
     }
 
     public NotificationSource getSource() {
@@ -48,16 +63,14 @@ public final class NotificationIntent {
     }
 
     public static final class ChatNotice {
-        private final String template;
-        private final String[] replacements;
+        private final String text;
 
         ChatNotice(String template, String... replacements) {
-            this.template = template;
-            this.replacements = replacements.clone();
+            text = PlaceholderRenderer.render(template, replacements);
         }
 
         public String render() {
-            return PlaceholderRenderer.render(template, replacements);
+            return text;
         }
     }
 

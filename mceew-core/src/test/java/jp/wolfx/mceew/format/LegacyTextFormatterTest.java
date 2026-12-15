@@ -6,6 +6,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LegacyTextFormatterTest {
     @Test
+    void coordinatesPreserveSourcePrecisionAndRequireBothValidHemispheres() {
+        assertEquals("21.90°S 179.45°W", LegacyTextFormatter.coordinates("-21.90", "-179.45"));
+        assertEquals("0.0° 180°E", LegacyTextFormatter.coordinates("0.0", "180"));
+        assertEquals("", LegacyTextFormatter.coordinates("91", "150"));
+        assertEquals("", LegacyTextFormatter.coordinates("-1", "181.7"));
+        assertEquals("", LegacyTextFormatter.coordinates("不明", "145.2"));
+        assertEquals("", LegacyTextFormatter.coordinates("40.5", null));
+    }
+
+    @Test
+    void labelsCanBeShortenedButOfficialSentencesCannotBeCutInHalf() {
+        assertEquals("🌏海…", LegacyTextFormatter.compact("🌏海域付近", 3));
+        assertEquals("不明です。 全文", LegacyTextFormatter.excerpt("不明です。\n　調査を継続しています。", 10, "全文"));
+        assertEquals("全文", LegacyTextFormatter.excerpt("被害の心配はありません。", 5, "全文"));
+        assertEquals("説明 文。", LegacyTextFormatter.excerpt("説明\r\n　文。", 8, "全文"));
+    }
+
+    @Test
     void legacyColorsUnconditionallyReplaceEveryAmpersand() {
         assertEquals("§cTest", LegacyTextFormatter.legacyColors("&cTest"));
         assertEquals("A§B", LegacyTextFormatter.legacyColors("A&B"));
@@ -31,14 +49,15 @@ class LegacyTextFormatterTest {
         assertEquals("§c6弱", LegacyTextFormatter.shindo("6弱"));
         assertEquals("§46+", LegacyTextFormatter.shindo("6+"));
         assertEquals("§d7", LegacyTextFormatter.shindo("7"));
-        assertEquals("§funexpected", LegacyTextFormatter.shindo("unexpected"));
+        assertEquals("§f不明", LegacyTextFormatter.shindo("unexpected"));
         assertEquals("§f不明", LegacyTextFormatter.shindo(null));
     }
 
     @Test
     void intensityColorsPreserveValidValuesAndIdentifyUnknowns() {
         assertEquals("§f不明", LegacyTextFormatter.intensity("-2"));
-        assertEquals("§f0", LegacyTextFormatter.intensity("0"));
+        assertEquals("§f不明", LegacyTextFormatter.intensity("0"));
+        assertEquals("§f不明", LegacyTextFormatter.intensity("0.4"));
         assertEquals("§33", LegacyTextFormatter.intensity("3"));
         assertEquals("§a5", LegacyTextFormatter.intensity("5"));
         assertEquals("§26.1", LegacyTextFormatter.intensity("6.1"));

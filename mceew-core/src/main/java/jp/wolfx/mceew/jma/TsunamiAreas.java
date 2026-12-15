@@ -95,12 +95,15 @@ final class TsunamiAreas {
         }
         List<String> summaries = new ArrayList<>();
         List<String> full = new ArrayList<>();
+        List<String> otherLevels = new ArrayList<>();
         groups.forEach((level, names) -> {
             summaries.add(level.label + " " + few(names, 2));
             full.add(level.label + " " + String.join("・", names));
+            if (level != highest()) otherLevels.add(level.label + " " + names.size());
         });
         notice.put("areas", String.join(" ／ ", summaries));
         notice.put("all_areas", String.join(" ／ ", full));
+        notice.put("other_levels", String.join("　", otherLevels));
         List<String> primary = groups.get(highest());
         if (primary != null) {
             notice.put("primary_areas", few(primary, 2));
