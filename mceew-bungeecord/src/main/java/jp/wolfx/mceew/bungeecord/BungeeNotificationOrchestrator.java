@@ -46,7 +46,7 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
         if (example == null) throw new IllegalArgumentException("Unknown test source: " + sourceKey);
         BungeeNotificationEvent event = deferred(example.source(), channels -> example.notice(
                 config.timeFormat(), profile(example.source()), channels.broadcast(), channels.title(), false));
-        return dispatcher.dispatchTest(event, EewExample.WARNING);
+        return dispatcher.dispatchTest(event, config.language().text("test.warning"));
     }
 
     private BungeeNotificationEvent bulletin(JmaBulletin notice) {

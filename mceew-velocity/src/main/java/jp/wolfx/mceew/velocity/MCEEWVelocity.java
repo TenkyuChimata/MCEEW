@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.velocity.generated.VelocityBuildInfo;
 import org.bstats.velocity.Metrics;
@@ -437,6 +438,11 @@ public final class MCEEWVelocity {
         if (notify) {
             completion.accept(outcome);
         }
+    }
+
+    Language language() {
+        VelocityConfigSnapshot snapshot = configSnapshot;
+        return snapshot == null ? Language.resolve("auto") : snapshot.language();
     }
 
     String bulletinInformation(NotificationSource source, String product) {

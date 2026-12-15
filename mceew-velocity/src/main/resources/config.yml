@@ -32,6 +32,10 @@
 # Do not change this value. This is the Velocity configuration schema version.
 platform_config_version: 1
 
+# Use auto (server locale), en, ja, zh-CN or zh-TW for the interface and comments.
+# This setting does not translate earthquake or tsunami notifications.
+language: auto
+
 global:
   # Enable the proxy-global Wolfx earthquake runtime. Commands remain available when false.
   enabled: true

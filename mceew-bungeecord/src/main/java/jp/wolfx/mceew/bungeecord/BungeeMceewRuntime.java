@@ -9,6 +9,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import jp.wolfx.mceew.BungeeMessageProcessor;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.websocket.WebSocketConnectionManager;
 
@@ -16,8 +17,6 @@ import jp.wolfx.mceew.websocket.WebSocketConnectionManager;
 final class BungeeMceewRuntime implements AutoCloseable {
     static final URI WOLFX_ENDPOINT = URI.create("wss://ws-api.wolfx.jp/all_eew");
     private static final long RECONNECT_DELAY_SECONDS = 5L;
-    private static final String INFORMATION_NOT_AVAILABLE =
-            "[MCEEW] Earthquake information is not available yet.";
 
     @FunctionalInterface
     interface NotificationOrchestratorFactory {
@@ -208,8 +207,9 @@ final class BungeeMceewRuntime implements AutoCloseable {
 
     String bulletinInformation(NotificationSource source, String product) {
         ConfigGeneration current = configGeneration.get();
-        if (current == null) return INFORMATION_NOT_AVAILABLE;
-        return messageProcessor.bulletinInformation(source, current.config.timeFormat(), product);
+        if (current == null) return Language.resolve("auto").text("info.empty");
+        return messageProcessor.bulletinInformation(source, current.config.timeFormat(),
+                product, current.config.language());
     }
 
     String latestJmaEarthquakeInformation() {
@@ -222,22 +222,17 @@ final class BungeeMceewRuntime implements AutoCloseable {
 
     private String latestEarthquakeInformation(NotificationSource source) {
         ConfigGeneration generation = configGeneration.get();
-        if (generation == null) {
-            return INFORMATION_NOT_AVAILABLE;
-        }
+        if (generation == null) return Language.resolve("auto").text("info.empty");
         BungeeConfigSnapshot.SourceSettings settings =
                 generation.config.notificationSources().get(source);
         if (settings == null) {
-            return INFORMATION_NOT_AVAILABLE;
+            return generation.config.language().text("info.empty");
         }
         String template = LegacyTextFormatter.legacyColors(settings.message());
-        return source == NotificationSource.JMA_EARTHQUAKE_LIST
-                ? messageProcessor.latestJmaEarthquakeList()
-                        .map(presentation -> presentation.render(template, generation.config.timeFormat()))
-                        .orElse(INFORMATION_NOT_AVAILABLE)
-                : messageProcessor.latestCencEarthquakeList()
-                        .map(presentation -> presentation.render(template, generation.config.timeFormat()))
-                        .orElse(INFORMATION_NOT_AVAILABLE);
+        return (source == NotificationSource.JMA_EARTHQUAKE_LIST
+                ? messageProcessor.latestJmaEarthquakeList() : messageProcessor.latestCencEarthquakeList())
+                .map(presentation -> presentation.render(template, generation.config.timeFormat()))
+                .orElseGet(() -> generation.config.language().text("info.empty"));
     }
 
     boolean dispatchTest(String sourceKey) {

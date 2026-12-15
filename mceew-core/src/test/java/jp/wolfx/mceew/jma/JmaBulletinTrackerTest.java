@@ -9,6 +9,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.testing.WolfxFixtures;
 import org.junit.jupiter.api.Test;
@@ -299,13 +300,44 @@ class JmaBulletinTrackerTest {
     }
 
     @Test
+    void queriesLocalizeStatusAndLabelsWithoutTranslatingOrExpandingOfficialFields() {
+        for (Language language : Language.values()) {
+            String status = tracker.information(NotificationSource.JMA_TSUNAMI, FORMAT, "", language);
+            assertTrue(status.contains(language.text("tsunami.awaiting")));
+            assertEquals(language.text("special.empty"),
+                    tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "", language));
+        }
+        JsonObject warning = tsunami("warning");
+        String comment = "気象庁コメント %action%・%s";
+        warning.getAsJsonObject("comments").addProperty("warning", comment);
+        JmaBulletin alert = send(warning).get(0);
+        assertEquals("津波警報 発表中", alert.render("%headline% %action%"));
+
+        JsonObject live = WolfxFixtures.recordedReport("jma_special_eq", "jma_special_eq");
+        assertTrue(special(live).isEmpty());
+        JsonObject first = live.getAsJsonArray("reports").get(0).getAsJsonObject();
+        for (Language language : Language.values()) {
+            String details = tracker.information(NotificationSource.JMA_TSUNAMI, FORMAT, "", language);
+            assertTrue(details.contains("津波警報"));
+            assertTrue(details.contains(comment));
+            assertTrue(details.contains(language.text("report.issued")));
+            String history = tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "", language);
+            assertTrue(history.startsWith(language.text("special.history")));
+            String report = tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "VYSE52", language);
+            assertTrue(report.contains(first.get("text").getAsString()));
+            assertTrue(report.contains(first.get("id").getAsString()));
+            assertTrue(report.contains(live.getAsJsonArray("appendices").get(0).getAsString()));
+        }
+    }
+
+    @Test
     void specialReportsAreDatedHistoryWithIndependentRevisionAndAppendixTracking() {
         JsonObject live = WolfxFixtures.recordedReport("jma_special_eq", "jma_special_eq");
         tracker.connectionChanged(true);
         assertTrue(special(live).isEmpty());
         assertTrue(specialInfo().contains("定例解説"));
         assertTrue(specialInfo().contains("履歴"));
-        String detail = tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "vyse52");
+        String detail = tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "vyse52", Language.JA);
         assertTrue(detail.contains(live.getAsJsonArray("appendices").get(0).getAsString()));
         assertTrue(detail.contains(live.getAsJsonArray("reports").get(0).getAsJsonObject().get("text").getAsString()));
 
@@ -396,7 +428,7 @@ class JmaBulletinTrackerTest {
         assertTrue(specialInfo().contains(headline + "　訂正　2026-12-07 18:00:00 JST"));
         report.addProperty("status", "cancelled");
         assertFalse(special(frame).get(0).prominent());
-        assertTrue(tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "VYSE50")
+        assertTrue(tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "VYSE50", Language.JA)
                 .contains(headline + "　取消"));
     }
 
@@ -481,7 +513,7 @@ class JmaBulletinTrackerTest {
         List<JmaBulletin> afterLongOutage = special(frame);
         assertEquals(1, afterLongOutage.size());
         assertEquals("VYSE51 発表", afterLongOutage.get(0).render("%product% %action%"));
-        assertTrue(tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "VYSE60")
+        assertTrue(tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "VYSE60", Language.JA)
                 .contains("older-missed-publication"));
         assertTrue(special(missed).isEmpty());
         tracker.connectionChanged(false);
@@ -505,8 +537,8 @@ class JmaBulletinTrackerTest {
 
     private List<JmaBulletin> send(JsonObject data) { return tracker.tsunami(data, true, FORMAT); }
     private List<JmaBulletin> special(JsonObject data) { return tracker.special(data, true, FORMAT); }
-    private String info() { return tracker.information(NotificationSource.JMA_TSUNAMI, FORMAT, ""); }
-    private String specialInfo() { return tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, ""); }
+    private String info() { return tracker.information(NotificationSource.JMA_TSUNAMI, FORMAT, "", Language.JA); }
+    private String specialInfo() { return tracker.information(NotificationSource.JMA_SPECIAL_EQ, FORMAT, "", Language.JA); }
 
     private static final class TestClock extends Clock {
         Instant now = Instant.parse("2026-12-07T09:00:00Z");

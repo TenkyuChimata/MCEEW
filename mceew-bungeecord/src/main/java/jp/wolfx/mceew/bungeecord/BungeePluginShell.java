@@ -2,9 +2,10 @@ package jp.wolfx.mceew.bungeecord;
 
 import java.util.Objects;
 import java.util.function.Consumer;
-import jp.wolfx.mceew.notification.NotificationSource;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import jp.wolfx.mceew.i18n.Language;
+import jp.wolfx.mceew.notification.NotificationSource;
 
 final class BungeePluginShell implements BungeeCommandService, AutoCloseable {
     @FunctionalInterface
@@ -350,6 +351,12 @@ final class BungeePluginShell implements BungeeCommandService, AutoCloseable {
         } else {
             logger.info("MCEEW BungeeCord operational runtime is disabled by configuration.");
         }
+    }
+
+    @Override
+    public Language language() {
+        BungeeConfigSnapshot snapshot = configSnapshot;
+        return snapshot == null ? Language.resolve("auto") : snapshot.language();
     }
 
     @Override

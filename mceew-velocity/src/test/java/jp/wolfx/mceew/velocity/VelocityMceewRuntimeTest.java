@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.net.http.WebSocket;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.testing.TestWebSocketSupport;
 import org.junit.jupiter.api.Test;
 
@@ -146,6 +147,6 @@ class VelocityMceewRuntimeTest {
     }
 
     private static VelocityConfigSnapshot enabledConfig() {
-        return new VelocityConfigSnapshot(1, true, true, true, true, true, true, true);
+        return new VelocityConfigSnapshot(1, Language.EN, true, true, true, true, true, true, true);
     }
 }

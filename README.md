@@ -1,5 +1,7 @@
 # MCEEW
 
+[English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
+
 MCEEW brings earthquake early warnings, earthquake reports and tsunami information
 from Wolfx into Minecraft. Run it on a standalone server or send notifications
 across a proxy network.
@@ -13,6 +15,7 @@ across a proxy network.
 - **Compact chat** puts the source, status and maximum shaking first. Typical reports use six to eight lines, with directional coordinates, local times and a short summary of affected areas or official comments when available.
 - **Boss bars** on Spigot, Paper, Folia and Velocity show maximum predicted, observed or reference shaking. Each update refreshes the same bar. The defaults are 30 seconds and up to three bars per player.
 - **Delivery controls** for chat, titles, sounds and boss bars. All supported channels start enabled. Use permissions and, on proxies, backend servers or groups to choose recipients.
+- **Interface language** for command help, menus, queries, feedback and configuration comments. Choose English, Japanese, Simplified Chinese or Traditional Chinese. Notifications and official bulletins keep their original languages.
 
 In-game notifications depend on the upstream feed and the server connection.
 For emergency decisions, follow official warnings and local evacuation instructions.
@@ -37,11 +40,12 @@ boss bars require Java Edition 1.9 or newer. Velocity sound requires Java Editio
 
 1. Stop the server or proxy. Place the matching JAR in its `plugins/` directory, replacing the old JAR on upgrade. **For network-wide alerts, install MCEEW on the proxy only.** A second copy on a backend can send duplicate notifications.
 2. Start the host. The configuration file is `plugins/MCEEW/config.yml` on Bukkit and BungeeCord/Waterfall, or `plugins/mceew/config.yml` on Velocity.
-3. Choose your sources and notification settings, then run `/eew reload`. Use `/eew info jma` to read the latest report or `/eew test alert` to send players a marked example.
+3. Choose your sources and notification settings. Leave [`language: auto`](docs/CONFIGURATION.md#language) to use the JVM locale with English as the fallback, or set `language` to `en`, `ja`, `zh-CN` or `zh-TW`.
+4. Run `/eew reload` to apply changes. Use `/eew info jma` to read the latest report or `/eew test alert` to send players a marked example.
 
 **Upgrading from 2.10.0.** Bukkit saves `config.yml.v10.bak` and migrates
-the file from version 10 to 11. Velocity and BungeeCord/Waterfall keep version 1
-and apply new defaults without rewriting the file. Custom templates are preserved.
+the file from version 10 to 11. Velocity and BungeeCord/Waterfall keep version 1.
+All editions add `language: auto` and preserve custom templates.
 
 Boss bars are enabled on upgrade, including when chat is muted. To opt out,
 set `Action.bossbar: false` on Bukkit or `notifications.defaults.bossbar: false`

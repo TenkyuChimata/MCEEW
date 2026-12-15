@@ -184,6 +184,7 @@ jobs:
         mkdir -p "$runtime/plugins/mceew"
         unzip -p "${plugin_jars[0]}" config.yml | grep -Ex 'platform_config_version: [1-9][0-9]*' > "$runtime/expected-config.yml"
         cat >> "$runtime/expected-config.yml" <<'EOF'
+        language: en
         global:
           enabled: false
         targets:

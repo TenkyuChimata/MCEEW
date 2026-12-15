@@ -20,7 +20,6 @@ public enum EewExample {
     CHONGQING("cq", NotificationSource.CHONGQING_EEW, "2026-08-07 13:08:30", "2026-08-07 13:08:30",
             "1", "28.517", "104.673", "四川宜宾市高县", "4.8", "4km", "7");
 
-    public static final String WARNING = "§eWarning: This is an Earthquake Early Warning test.";
     private final String command;
     private final NotificationSource source;
     private final String issued;

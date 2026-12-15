@@ -13,13 +13,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationSource;
+import jp.wolfx.mceew.testing.ConfigLanguageContract;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class BungeeConfigLoaderTest {
+class BungeeConfigLoaderTest implements ConfigLanguageContract.Proxy {
     @TempDir
     Path temporaryDirectory;
+
+    @Override
+    public Language loadLanguage(Path directory) throws Exception {
+        return new BungeeConfigLoader(directory).loadSnapshot().language();
+    }
 
     @Test
     void bundledConfigCreatesAndParsesCompleteVersionOneSnapshot() throws Exception {
@@ -303,6 +310,7 @@ class BungeeConfigLoaderTest {
 
     private static String minimalConfig(String mode) {
         return "platform_config_version: 1\n"
+                + "language: en\n"
                 + "global:\n  enabled: false\n"
                 + "targets:\n  default:\n    mode: " + mode + "\n  sources: {}\n"
                 + "groups: {}\nservers: {}\n";

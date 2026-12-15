@@ -196,7 +196,7 @@ class BungeeMceewRuntimeTest {
     ) throws Exception {
         Files.createDirectories(directory);
         Files.writeString(directory.resolve("config.yml"),
-                "platform_config_version: 1\n"
+                "platform_config_version: 1\nlanguage: en\n"
                         + "global:\n"
                         + "  enabled: " + enabled + "\n"
                         + "  sources:\n"

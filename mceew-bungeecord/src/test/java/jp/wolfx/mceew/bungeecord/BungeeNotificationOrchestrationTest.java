@@ -12,6 +12,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
 import java.util.Set;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.BungeeMessageProcessor;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.testing.TestWebSocketSupport;
@@ -96,6 +97,7 @@ class BungeeNotificationOrchestrationTest {
         BungeeConfigSnapshot disabledSichuan = BungeeNotificationTestSupport.config().build();
         disabledSichuan = new BungeeConfigSnapshot(
                 1,
+                Language.EN,
                 true,
                 new BungeeConfigSnapshot.SourceGates(true, false, true, true, true, true),
                 disabledSichuan.minimumIntensity(),

@@ -29,6 +29,10 @@
 # Include the separator or newline inside, e.g. {?\n&f警報対象地域 %all_warn_areas%}.
 ########################
 
+# Use auto (server locale), en, ja, zh-CN or zh-TW for the interface and comments.
+# This setting does not translate earthquake or tsunami notifications.
+language: auto
+
 # Enable Japan JMA EEW broadcast
 enable_jp: true
 

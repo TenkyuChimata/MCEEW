@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import jp.wolfx.mceew.VelocityMessageProcessor;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.testing.TestWebSocketSupport;
 import net.kyori.adventure.text.Component;
@@ -363,9 +364,7 @@ class VelocityTransactionalReloadTest {
                 Set.of(VelocityCommand.ADMIN_PERMISSION), replies);
         command.execute(TestVelocityApi.invocation(administrator, "eew", "reload"));
         harness.environment.scheduler().runAll();
-        assertEquals(List.of(
-                "§c[MCEEW] Configuration reload failed; the existing file was left unchanged."),
-                legacy(replies));
+        assertEquals(List.of(Language.resolve("auto").text("reload.failed")), legacy(replies));
         assertEquals("FAILED", harness.plugin.lifecycleStateName());
 
         writeConfig(data, config(true, true, null, "all"));
@@ -485,9 +484,7 @@ class VelocityTransactionalReloadTest {
         replies.clear();
         command.execute(TestVelocityApi.invocation(admin, "eew", "reload"));
         harness.environment.scheduler().runAll();
-        assertEquals(List.of(
-                "§c[MCEEW] Configuration reload failed; the existing file was left unchanged."),
-                legacy(replies));
+        assertEquals(List.of("§c[MCEEW] Configuration reload failed. No new settings were applied."), legacy(replies));
         assertFalse(harness.plugin.hasOperationalRuntime());
         assertEquals(0, harness.connector.connectionCount());
     }
@@ -543,7 +540,7 @@ class VelocityTransactionalReloadTest {
             String targetMode
     ) {
         StringBuilder yaml = new StringBuilder()
-                .append("platform_config_version: 1\n")
+                .append("platform_config_version: 1\nlanguage: en\n")
                 .append("global:\n")
                 .append("  enabled: ").append(enabled).append('\n')
                 .append("  sources:\n")

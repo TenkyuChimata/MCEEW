@@ -1,5 +1,7 @@
 package jp.wolfx.mceew;
 
+import jp.wolfx.mceew.i18n.Language;
+import jp.wolfx.mceew.testing.ConfigLanguageContract;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -29,9 +31,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class ConfigManagerTest {
+class ConfigManagerTest implements ConfigLanguageContract {
     @TempDir
     Path temporaryDirectory;
+
+    @Override
+    public Language loadLanguage(Path directory) throws Exception {
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        new ConfigManager(directory, () -> getClass().getResourceAsStream("/config.yml"),
+                logger, new ConfigManager.NioFileAccess()).prepareConfig();
+        return Language.resolve(load(directory.resolve("config.yml")).get("language"));
+    }
 
     @Test
     void existingV11RepairsMissingFieldsOnceAndKeepsConfiguredTemplates() throws Exception {
@@ -443,6 +454,7 @@ class ConfigManagerTest {
 
     private void writeConfig(Path path, Consumer<YamlConfiguration> changes) throws Exception {
         YamlConfiguration configuration = defaults();
+        configuration.set("language", "en");
         changes.accept(configuration);
         Files.createDirectories(path.getParent());
         Files.write(path, configuration.saveToString().getBytes(StandardCharsets.UTF_8));

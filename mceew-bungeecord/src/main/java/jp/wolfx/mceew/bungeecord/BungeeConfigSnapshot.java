@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.notification.NotificationSource;
 
@@ -207,6 +208,7 @@ final class BungeeConfigSnapshot {
     }
 
     private final int platformConfigVersion;
+    private final Language language;
     private final boolean runtimeEnabled;
     private final SourceGates sourceGates;
     private final MinimumIntensity minimumIntensity;
@@ -220,6 +222,7 @@ final class BungeeConfigSnapshot {
 
     BungeeConfigSnapshot(
             int platformConfigVersion,
+            Language language,
             boolean runtimeEnabled,
             SourceGates sourceGates,
             MinimumIntensity minimumIntensity,
@@ -232,6 +235,7 @@ final class BungeeConfigSnapshot {
             Map<String, ServerSettings> servers
     ) {
         this.platformConfigVersion = platformConfigVersion;
+        this.language = language;
         this.runtimeEnabled = runtimeEnabled;
         this.sourceGates = Objects.requireNonNull(sourceGates, "sourceGates");
         this.minimumIntensity = Objects.requireNonNull(minimumIntensity, "minimumIntensity");
@@ -247,6 +251,10 @@ final class BungeeConfigSnapshot {
 
     int platformConfigVersion() {
         return platformConfigVersion;
+    }
+
+    Language language() {
+        return language;
     }
 
     boolean runtimeEnabled() {

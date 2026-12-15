@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationProfile;
 import jp.wolfx.mceew.message.MinimumIntensity;
@@ -149,6 +150,7 @@ final class BungeeNotificationTestSupport {
             }
             return new BungeeConfigSnapshot(
                     1,
+                    Language.EN,
                     true,
                     new BungeeConfigSnapshot.SourceGates(
                             true, true, true, true, true, true),

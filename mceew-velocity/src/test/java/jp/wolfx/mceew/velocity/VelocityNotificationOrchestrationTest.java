@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.VelocityMessageProcessor;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.testing.TestWebSocketSupport;
@@ -503,7 +504,7 @@ class VelocityNotificationOrchestrationTest {
         }
         VelocityConfigSnapshot loaded = new VelocityConfigLoader(data).load();
         VelocityConfigSnapshot config = new VelocityConfigSnapshot(
-                1, true,
+                1, Language.EN, true,
                 sources[0], sources[1], sources[2],
                 sources[3], sources[4], sources[5],
                 loaded.tsunamiEnabled(), loaded.specialEnabled(), loaded.notificationConfig(), loaded.minimumIntensity());

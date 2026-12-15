@@ -38,6 +38,10 @@
 # Do not change this value. This is the independent Bungee configuration schema version.
 platform_config_version: 1
 
+# Use auto (server locale), en, ja, zh-CN or zh-TW for the interface and comments.
+# This setting does not translate earthquake or tsunami notifications.
+language: auto
+
 global:
   # Enable the one proxy-global earthquake runtime. Commands remain available when false.
   enabled: true

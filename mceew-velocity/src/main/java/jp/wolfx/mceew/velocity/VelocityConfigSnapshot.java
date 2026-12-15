@@ -1,9 +1,11 @@
 package jp.wolfx.mceew.velocity;
 
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.message.MinimumIntensity;
 
 final class VelocityConfigSnapshot {
     private final int platformConfigVersion;
+    private final Language language;
     private final boolean runtimeEnabled;
     private final boolean tsunamiEnabled;
     private final boolean specialEnabled;
@@ -18,6 +20,7 @@ final class VelocityConfigSnapshot {
 
     VelocityConfigSnapshot(
             int platformConfigVersion,
+            Language language,
             boolean runtimeEnabled,
             boolean jmaEnabled,
             boolean sichuanEnabled,
@@ -26,12 +29,13 @@ final class VelocityConfigSnapshot {
             boolean cencEnabled,
             boolean chongqingEnabled
     ) {
-        this(platformConfigVersion, runtimeEnabled, jmaEnabled, sichuanEnabled,
+        this(platformConfigVersion, language, runtimeEnabled, jmaEnabled, sichuanEnabled,
                 fujianEnabled, cwaEnabled, cencEnabled, chongqingEnabled, true, true, null, MinimumIntensity.NONE);
     }
 
     VelocityConfigSnapshot(
             int platformConfigVersion,
+            Language language,
             boolean runtimeEnabled,
             boolean jmaEnabled,
             boolean sichuanEnabled,
@@ -45,6 +49,7 @@ final class VelocityConfigSnapshot {
             MinimumIntensity minimumIntensity
     ) {
         this.platformConfigVersion = platformConfigVersion;
+        this.language = language;
         this.runtimeEnabled = runtimeEnabled;
         this.tsunamiEnabled = tsunamiEnabled;
         this.specialEnabled = specialEnabled;
@@ -60,6 +65,10 @@ final class VelocityConfigSnapshot {
 
     int platformConfigVersion() {
         return platformConfigVersion;
+    }
+
+    Language language() {
+        return language;
     }
 
     boolean runtimeEnabled() {

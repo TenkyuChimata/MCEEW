@@ -1,15 +1,8 @@
 package jp.wolfx.mceew.velocity;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.Files;
+import java.io.StringReader;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -21,13 +14,20 @@ import java.util.Objects;
 import java.util.Set;
 import jp.wolfx.mceew.format.LegacyTextFormatter;
 import jp.wolfx.mceew.format.PreviousMessageDefaults;
+import jp.wolfx.mceew.i18n.ConfigComments;
+import jp.wolfx.mceew.i18n.Language;
+import jp.wolfx.mceew.i18n.ProxyConfigFile;
 import jp.wolfx.mceew.message.MinimumIntensity;
 import jp.wolfx.mceew.notification.NotificationProfile;
 import jp.wolfx.mceew.notification.NotificationSource;
+import org.yaml.snakeyaml.DumperOptions.FlowStyle;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.YAMLException;
+import org.yaml.snakeyaml.events.Event;
+import org.yaml.snakeyaml.events.ScalarEvent;
+import org.yaml.snakeyaml.nodes.MappingNode;
 
 final class VelocityConfigLoader {
     static final int CURRENT_PLATFORM_CONFIG_VERSION = 1;
@@ -53,63 +53,42 @@ final class VelocityConfigLoader {
     VelocityConfigSnapshot loadSnapshot() throws VelocityConfigException {
         Path configPath = dataDirectory.resolve(CONFIG_FILE_NAME);
         try {
-            Files.createDirectories(dataDirectory);
-            if (Files.notExists(configPath)) {
-                createDefault(configPath);
+            String defaults = ProxyConfigFile.defaults(resourceLoader);
+            Map<?, ?> bundled = loadMapping(defaults, "Bundled Velocity config");
+            if (!"auto".equals(bundled.get("language"))) {
+                throw new VelocityConfigException("Bundled language must be auto");
             }
-            if (!Files.isRegularFile(configPath)) {
-                throw new VelocityConfigException("Velocity config is not a regular file: " + configPath);
+            String original = ProxyConfigFile.readOrCreate(configPath, defaults);
+            String description = "Velocity config: " + configPath;
+            Map<?, ?> root = loadMapping(original, description);
+            String yaml = original;
+            // Version 1 also shipped in 2.10.0. Migrate before validating the required key.
+            if (!root.containsKey("language") && Integer.valueOf(1).equals(root.get("platform_config_version"))) {
+                MappingNode mapping = (MappingNode) new Yaml().compose(new StringReader(original));
+                var key = mapping.getValue().get(0).getKeyNode().getStartMark();
+                yaml = ProxyConfigFile.addLanguage(original, key.getIndex(), key.getColumn(),
+                        mapping.getFlowStyle() == FlowStyle.FLOW);
+                root = loadMapping(yaml, description);
             }
-            return parse(configPath, loadBundledDefaults());
+            VelocityConfigSnapshot snapshot = parse(root, bundled);
+            ConfigComments comments = new ConfigComments();
+            for (Event event : new Yaml().parse(new StringReader(yaml))) {
+                if (event instanceof ScalarEvent) {
+                    comments.protectScalar(event.getStartMark().getLine(), event.getEndMark().getLine(),
+                            event.getEndMark().getColumn());
+                }
+            }
+            ProxyConfigFile.update(configPath, original, comments.localize(yaml, snapshot.language()));
+            return snapshot;
         } catch (VelocityConfigException error) {
             throw error;
         } catch (IOException error) {
-            throw new VelocityConfigException("Unable to read Velocity config: " + configPath, error);
+            throw new VelocityConfigException("Unable to prepare Velocity config: " + configPath, error);
         }
     }
 
-    private void createDefault(Path configPath) throws IOException, VelocityConfigException {
-        Path temporary = Files.createTempFile(dataDirectory, CONFIG_FILE_NAME + ".", ".tmp");
-        try {
-            try (InputStream input = resourceLoader.getResourceAsStream(CONFIG_FILE_NAME)) {
-                if (input == null) {
-                    throw new VelocityConfigException("Bundled Velocity config is missing: " + CONFIG_FILE_NAME);
-                }
-                Files.copy(input, temporary, StandardCopyOption.REPLACE_EXISTING);
-            }
-            moveNewFile(temporary, configPath);
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
-    }
-
-    private Map<?, ?> loadBundledDefaults() throws IOException, VelocityConfigException {
-        try (InputStream input = resourceLoader.getResourceAsStream(CONFIG_FILE_NAME)) {
-            if (input == null) {
-                throw new VelocityConfigException("Bundled Velocity config is missing: " + CONFIG_FILE_NAME);
-            }
-            return loadMapping(new InputStreamReader(input, StandardCharsets.UTF_8),
-                    "Bundled Velocity config");
-        }
-    }
-
-    private static void moveNewFile(Path temporary, Path configPath) throws IOException {
-        try {
-            Files.move(temporary, configPath, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException ignored) {
-            Files.move(temporary, configPath);
-        } catch (FileAlreadyExistsException ignored) {
-            // Another initializer created it first; load that complete file instead.
-        }
-    }
-
-    private static VelocityConfigSnapshot parse(Path configPath, Map<?, ?> bundled)
-            throws IOException, VelocityConfigException {
-        Map<?, ?> root;
-        try (Reader reader = Files.newBufferedReader(configPath, StandardCharsets.UTF_8)) {
-            root = loadMapping(reader, "Velocity config: " + configPath);
-        }
-
+    private static VelocityConfigSnapshot parse(Map<?, ?> root, Map<?, ?> bundled)
+            throws VelocityConfigException {
         rejectLegacyKey(root, "platform-config-version", "platform_config_version");
         Object versionValue = root.get("platform_config_version");
         if (!(versionValue instanceof Integer)) {
@@ -142,13 +121,16 @@ final class VelocityConfigLoader {
         VelocityNotificationConfig notificationConfig = parseNotifications(
                 root, bundled, targetConfig);
         MinimumIntensity minimumIntensity;
+        Language language;
         try {
+            language = Language.resolve(root.get("language"));
             minimumIntensity = MinimumIntensity.fromConfig(root.get(MinimumIntensity.CONFIG_KEY));
         } catch (IllegalArgumentException error) {
             throw new VelocityConfigException(error.getMessage(), error);
         }
         return new VelocityConfigSnapshot(
                 version,
+                language,
                 runtimeEnabled,
                 jmaEnabled,
                 sichuanEnabled,
@@ -161,13 +143,13 @@ final class VelocityConfigLoader {
                 notificationConfig, minimumIntensity);
     }
 
-    private static Map<?, ?> loadMapping(Reader reader, String description)
+    private static Map<?, ?> loadMapping(String yaml, String description)
             throws VelocityConfigException {
         LoaderOptions options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         Object document;
         try {
-            document = new Yaml(new SafeConstructor(options)).load(reader);
+            document = new Yaml(new SafeConstructor(options)).load(yaml);
         } catch (YAMLException error) {
             throw new VelocityConfigException("Malformed " + description, error);
         }

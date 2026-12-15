@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
+import jp.wolfx.mceew.i18n.Language;
 import net.md_5.bungee.api.CommandSender;
 import net.md_5.bungee.api.chat.BaseComponent;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,23 @@ class BungeeCommandTest {
         assertTrue(sender.contains("/eew info"));
         assertFalse(sender.contains("/eew test"));
         assertEquals(null, command.getPermission());
+    }
+
+    @Test
+    void commandUsesCurrentLanguageForMenusAndPermissionFeedback() {
+        FakeService service = new FakeService();
+        BungeeCommand command = command(service, "test-version");
+        for (Language language : Language.values()) {
+            service.language = language;
+            FakeSender sender = new FakeSender();
+            command.execute(sender, new String[0]);
+            command.execute(sender, new String[]{"info"});
+            command.execute(sender, new String[]{"test"});
+            assertTrue(sender.contains(language.text("help.root")));
+            assertTrue(sender.contains(language.text("help.info.tsunami|special")));
+            assertTrue(sender.contains(language.text("command.denied").substring(2)));
+            assertFalse(sender.contains("/eew reload"));
+        }
     }
 
     @Test
@@ -128,7 +146,7 @@ class BungeeCommandTest {
         assertTrue(allowed.contains("already in progress"));
         assertTrue(allowed.contains("could not be read or validated"));
         assertTrue(allowed.contains("could not be activated"));
-        assertTrue(allowed.contains("active state was preserved"));
+        assertTrue(allowed.contains("Configuration reload failed. No new settings were applied."));
         assertTrue(allowed.contains("runtime is not currently available"));
     }
 
@@ -325,6 +343,7 @@ class BungeeCommandTest {
     }
 
     private static final class FakeService implements BungeeCommandService {
+        private Language language = Language.EN;
         private String jma;
         private String cenc;
         private final List<String> testCalls = new ArrayList<>();
@@ -334,6 +353,11 @@ class BungeeCommandTest {
         private BungeeCommandService.TestOutcome testOutcome =
                 BungeeCommandService.TestOutcome.UNAVAILABLE;
         private boolean failInfo;
+
+        @Override
+        public Language language() {
+            return language;
+        }
 
         @Override
         public String latestJmaEarthquakeInformation() {

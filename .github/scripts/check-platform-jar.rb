@@ -59,6 +59,7 @@ abort "Missing schema constant #{loader}.#{constant}" unless schema
 check(config, Integer, version_key)
 check(config, Integer(schema), version_key)
 check(config, bukkit ? 11 : 1, version_key)
+check(config, 'auto', 'language')
 
 intensity_feeds = %w[jma_eew cwa_eew sc_eew cq_eew cenc_eew jma_eqlist cenc_eqlist]
 check(config, intensity_feeds.to_h { |feed| [feed, nil] }, 'minimum_intensity')

@@ -12,16 +12,23 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
 import jp.wolfx.mceew.notification.NotificationSource;
+import jp.wolfx.mceew.testing.ConfigLanguageContract;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.yaml.snakeyaml.Yaml;
 
-class VelocityConfigLoaderTest {
+class VelocityConfigLoaderTest implements ConfigLanguageContract.Proxy {
     @TempDir
     Path temporaryDirectory;
+
+    @Override
+    public Language loadLanguage(Path directory) throws Exception {
+        return new VelocityConfigLoader(directory).loadSnapshot().language();
+    }
 
     @Test
     void missingConfigCreatesAndLoadsBundledDefault() throws Exception {
@@ -571,6 +578,7 @@ class VelocityConfigLoaderTest {
 
     private static String validConfigWithVersion(String version) {
         return "platform_config_version: " + version + "\n"
+                + "language: en\n"
                 + "global: {}\n"
                 + "targets:\n"
                 + "  default:\n"
@@ -582,6 +590,7 @@ class VelocityConfigLoaderTest {
 
     private static String operationalConfig(boolean enabled) {
         return "platform_config_version: 1\n"
+                + "language: en\n"
                 + "global:\n"
                 + "  enabled: " + enabled + "\n"
                 + "  sources:\n"

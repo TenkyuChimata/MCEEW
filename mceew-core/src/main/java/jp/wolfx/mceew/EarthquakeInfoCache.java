@@ -15,7 +15,6 @@ import jp.wolfx.mceew.message.WolfxFields;
 
 /** Immutable No1 reports, atomically published to command and notification threads. */
 final class EarthquakeInfoCache {
-    static final String NOT_AVAILABLE = "[MCEEW] Earthquake information is not available yet.";
     private static final Pattern MD5_PATTERN = Pattern.compile("[0-9a-fA-F]{32}");
 
     private final Slot<JmaSnapshot> jma = new Slot<>();

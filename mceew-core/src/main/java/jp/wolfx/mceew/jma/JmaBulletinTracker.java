@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.jma.TsunamiSnapshot.State;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.websocket.WebSocketConnectionManager.DelayScheduler;
@@ -123,7 +124,7 @@ public final class JmaBulletinTracker {
                 if (!report.newerThan(observations.get(report.product))) continue;
                 observations.put(report.product, report);
                 if (enabled && !awaitingObservationBaseline) {
-                    JmaBulletin.Builder notice = TsunamiSnapshot.observation(report, pattern);
+                    JmaBulletin.Builder notice = TsunamiSnapshot.observation(report, pattern, Language.JA);
                     notice.current = () -> observationCurrent(report);
                     notices.add(notice.build(false));
                 }
@@ -210,7 +211,8 @@ public final class JmaBulletinTracker {
 
     private JmaBulletin notice(State state, String action, String pattern, boolean prominent, String changes) {
         long generation = ++noticeGeneration;
-        JmaBulletin.Builder notice = current.describe(state, action, pattern).put("changes", changes);
+        JmaBulletin.Builder notice = current.describe(state, action, pattern, Language.JA)
+                .put("changes", changes);
         if (awaiting && state == State.LEASE_EXPIRED) {
             notice.put("headline", "津波情報の信頼期限切れ（" + (disconnected ? "通信切断中" : "再取得待ち") + "・現在の状況は不明）");
         }
@@ -271,28 +273,32 @@ public final class JmaBulletinTracker {
         notices.forEach(delivery);
     }
 
-    public synchronized String information(NotificationSource source, String pattern, String product) {
-        if (source == NotificationSource.JMA_SPECIAL_EQ) return special.information(pattern, product);
+    // The command localizes MCEEW's labels and status messages. Official fields stay literal.
+    public synchronized String information(NotificationSource source, String pattern, String product,
+                                           Language language) {
+        if (source == NotificationSource.JMA_SPECIAL_EQ) return special.information(pattern, product, language);
         if (disconnected || awaiting) {
-            String state = disconnected ? "通信切断中" : "最新情報の受信待ち";
-            if (current != null && current.lease != null && !clock.instant().isBefore(current.lease)) state += "・信頼期限切れ";
-            return "気象庁 津波情報：" + state + "（現在の状況は不明）";
+            String state = language.text(disconnected ? "tsunami.disconnected" : "tsunami.awaiting");
+            if (current != null && current.lease != null && !clock.instant().isBefore(current.lease)) {
+                state = language.text("tsunami.stale", state);
+            }
+            return language.text("tsunami.unavailable", state);
         }
         State state = current.stateAt(clock.instant());
         String revision = !state.unavailable() && current.report != null && "corrected".equals(current.report.status)
-                ? current.report.action() : "";
-        String result = current.describe(state, revision, pattern).build(false).render(
-                "%headline%{?　%action%}{?　%all_areas%}{?\n予想される高さ %forecast_height%}{?\n第１波 %first_wave%}"
-                        + "{?\n%time_label% %report_time% JST}{?\n公式期限 %official_until% JST}{?\n照合期限 %valid_until% JST}"
-                        + (state.hazard() ? "{?\n気象庁コメント %comment%}" : ""));
+                ? current.report.action(language) : "";
+        String result = current.describe(state, revision, pattern, language).build(false).render(
+                language.text("tsunami.detail") + (state.hazard() ? language.text("tsunami.comment") : ""));
         if (state.allowsObservations()) {
             for (JmaReport report : observations.values()) {
-                if (observationCurrent(report)) result += "\n" + TsunamiSnapshot.observation(report, pattern).build(false).render(
-                        "%headline%　%action%{?　%report_time% JST}{?　観測 %observed%}{?　沿岸推定 %estimated%}");
+                if (observationCurrent(report)) {
+                    result += "\n" + TsunamiSnapshot.observation(report, pattern, language).build(false)
+                            .render(language.text("tsunami.observation"));
+                }
             }
         }
         if (state.unavailable() && current.data.has("lastKnown") && current.data.get("lastKnown").isJsonObject()) {
-            result += "（前回の参考情報あり）";
+            result += language.text("tsunami.previous");
         }
         return result;
     }

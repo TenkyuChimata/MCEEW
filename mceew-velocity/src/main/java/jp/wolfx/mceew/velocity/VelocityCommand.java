@@ -4,17 +4,18 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import java.util.ArrayList;
 import java.util.List;
-import jp.wolfx.mceew.jma.JmaBulletin;
 import java.util.Locale;
 import java.util.Objects;
+import jp.wolfx.mceew.i18n.CommandHelp;
+import jp.wolfx.mceew.i18n.Language;
+import jp.wolfx.mceew.jma.JmaBulletin;
+import jp.wolfx.mceew.velocity.generated.VelocityBuildInfo;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.slf4j.Logger;
 
 /** Concrete Velocity adapter for the established MCEEW command surface. */
 final class VelocityCommand implements SimpleCommand {
     static final String ADMIN_PERMISSION = "mceew.admin";
-    private static final String RUNTIME_UNAVAILABLE =
-            "§c[MCEEW] Operational runtime is unavailable.";
     private static final LegacyComponentSerializer LEGACY =
             LegacyComponentSerializer.legacySection();
     private static final List<String> INFO_SOURCES = List.of("jma", "cenc", "tsunami", "special");
@@ -36,7 +37,7 @@ final class VelocityCommand implements SimpleCommand {
             execute(invocation.source(), invocation.arguments());
         } catch (RuntimeException error) {
             logger.error("MCEEW Velocity command execution failed.", error);
-            send(invocation.source(), "§c[MCEEW] Command could not be completed.");
+            send(invocation.source(), plugin.language().text("command.failed"));
         }
     }
 
@@ -63,21 +64,14 @@ final class VelocityCommand implements SimpleCommand {
     }
 
     private void sendRoot(CommandSource source) {
-        send(source, "§a[MCEEW] Plugin version: v" +
-                jp.wolfx.mceew.velocity.generated.VelocityBuildInfo.VERSION);
-        send(source, "§a[MCEEW] §3/eew§a - Show available commands");
-        send(source, "§a[MCEEW] §3/eew test§a - Send a test EEW alert");
-        send(source, "§a[MCEEW] §3/eew info§a - Display latest earthquake information");
-        send(source, "§a[MCEEW] §3/eew reload§a - Reload plugin configuration");
+        Language language = plugin.language();
+        send(source, language.text("command.version", VelocityBuildInfo.VERSION));
+        CommandHelp.ROOT.send(language, message -> send(source, message));
     }
 
     private void executeInfo(CommandSource source, String[] arguments) {
         if (arguments.length != 2 && !(arguments.length == 3 && "special".equalsIgnoreCase(arguments[1]))) {
-            send(source,
-                    "§a[MCEEW] §3/eew info jma§a - Show Japan JMA earthquake information.");
-            send(source,
-                    "§a[MCEEW] §3/eew info cenc§a - Show China CENC earthquake information.");
-            send(source, "§a[MCEEW] §3/eew info tsunami|special§a - Show tsunami status or special reports (special [product]).");
+            CommandHelp.INFO.send(plugin.language(), message -> send(source, message));
             return;
         }
         String information;
@@ -91,7 +85,7 @@ final class VelocityCommand implements SimpleCommand {
         } else {
             return;
         }
-        send(source, information == null ? RUNTIME_UNAVAILABLE : information);
+        send(source, information == null ? plugin.language().text("velocity.unavailable") : information);
     }
 
     private void executeTest(CommandSource source, String[] arguments) {
@@ -99,16 +93,7 @@ final class VelocityCommand implements SimpleCommand {
             return;
         }
         if (arguments.length != 2) {
-            send(source,
-                    "§a[MCEEW] §3/eew test forecast§a - Send JMA forecast EEW test.");
-            send(source,
-                    "§a[MCEEW] §3/eew test alert§a - Send JMA alert EEW test.");
-            send(source, "§a[MCEEW] §3/eew test sc§a - Send Sichuan EEW test.");
-            send(source, "§a[MCEEW] §3/eew test fj§a - Send Fujian EEW test.");
-            send(source, "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.");
-            send(source, "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.");
-            send(source, "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.");
-            send(source, "§a[MCEEW] §3/eew test tsunami|special§a - Send a JMA bulletin test.");
+            CommandHelp.TEST.send(plugin.language(), message -> send(source, message));
             return;
         }
         String sourceKey = arguments[1].toLowerCase(Locale.ROOT);
@@ -116,7 +101,7 @@ final class VelocityCommand implements SimpleCommand {
             return;
         }
         if (!plugin.dispatchTest(sourceKey)) {
-            send(source, RUNTIME_UNAVAILABLE);
+            send(source, plugin.language().text("velocity.unavailable"));
         }
     }
 
@@ -127,17 +112,16 @@ final class VelocityCommand implements SimpleCommand {
         plugin.requestReload(outcome -> {
             switch (outcome) {
                 case SUCCESS:
-                    send(source, "§a[MCEEW] Configuration reloaded successfully.");
+                    send(source, plugin.language().text("reload.success"));
                     break;
                 case IN_PROGRESS:
-                    send(source, "§e[MCEEW] Configuration reload is already in progress.");
+                    send(source, plugin.language().text("reload.busy"));
                     break;
                 case FAILED:
-                    send(source,
-                            "§c[MCEEW] Configuration reload failed; the existing file was left unchanged.");
+                    send(source, plugin.language().text("reload.failed"));
                     break;
                 case UNAVAILABLE:
-                    send(source, RUNTIME_UNAVAILABLE);
+                    send(source, plugin.language().text("velocity.unavailable"));
                     break;
                 default:
                     throw new IllegalStateException("Unhandled reload outcome: " + outcome);

@@ -3,6 +3,7 @@ package jp.wolfx.mceew.velocity;
 import com.velocitypowered.api.proxy.Player;
 import java.util.Objects;
 import jp.wolfx.mceew.VelocityMessageProcessor;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.jma.JmaBulletin;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
 import jp.wolfx.mceew.notification.EewExample;
@@ -33,7 +34,7 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
         }
     }
 
-    boolean dispatchTest(String sourceKey) {
+    boolean dispatchTest(String sourceKey, Language language) {
         NotificationSource source = JmaBulletin.commandSource(sourceKey);
         if (source != null) {
             JmaBulletin example = JmaBulletin.test(source);
@@ -43,7 +44,7 @@ final class VelocityNotificationOrchestrator implements AutoCloseable {
         if (example == null) throw new IllegalArgumentException("Unknown test source: " + sourceKey);
         VelocityNotificationEvent event = new VelocityNotificationEvent(example.source(), channels -> example.notice(
                 config.timeFormat(), config.source(example.source()).profile(), channels.chat(), channels.title(), channels.sound()));
-        return dispatcher.dispatchTest(event, EewExample.WARNING);
+        return dispatcher.dispatchTest(event, language.text("test.warning"));
     }
 
     private VelocityNotificationEvent bulletin(JmaBulletin notice) {

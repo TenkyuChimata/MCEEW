@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationSource;
 
 import static jp.wolfx.mceew.jma.JmaReport.text;
@@ -55,7 +56,7 @@ final class SpecialEarthquakeReports {
             Entry entry = new Entry(report, appendix(data, item));
             latest.put(report.product, entry);
             if (enabled && shouldNotify(report, old, receivedAt)) {
-                changes.add(entry.bulletin(format, () -> isLatest(report, receivedIn)));
+                changes.add(entry.bulletin(format, Language.JA, () -> isLatest(report, receivedIn)));
             }
         }
         if (validSnapshot) {
@@ -108,24 +109,24 @@ final class SpecialEarthquakeReports {
         return "";
     }
 
-    String information(String format, String product) {
+    String information(String format, String product, Language language) {
         if (!product.isEmpty()) {
             String key = product.toUpperCase(Locale.ROOT);
-            if (!PRODUCTS.containsKey(key)) return "電文種別：" + String.join(" / ", JmaBulletin.SPECIAL_PRODUCTS);
+            if (!PRODUCTS.containsKey(key)) {
+                return language.text("special.products", String.join(" / ", JmaBulletin.SPECIAL_PRODUCTS));
+            }
             Entry entry = latest.get(key);
-            if (entry == null) return PRODUCTS.get(key) + "の発表履歴は未取得です。";
-            return entry.bulletin(format, () -> true).render("気象庁 発表履歴　%headline%　%action%"
-                    + "{?\n発表 %report_time% JST}\n%product%　電文ID %report_id%"
-                    + "{?\n補足 %notice%}{?\n%text%}{?\n次回 %next%}{?\n参考解説 %appendix%}");
+            if (entry == null) return language.text("special.missing", PRODUCTS.get(key));
+            return entry.bulletin(format, language, () -> true).render(language.text("special.detail"));
         }
-        if (latest.isEmpty()) return "気象庁 特別地震情報：種別別の発表履歴は未取得です。";
-        StringBuilder result = new StringBuilder("気象庁 特別地震情報　受信した種別別の最新発表（履歴）");
+        if (latest.isEmpty()) return language.text("special.empty");
+        StringBuilder result = new StringBuilder(language.text("special.history"));
         latest.values().stream().sorted((a, b) -> {
             int cmp = Comparator.nullsLast(Comparator.<Instant>reverseOrder())
                     .compare(a.report.time, b.report.time);
             return cmp != 0 ? cmp : a.report.product.compareTo(b.report.product);
-        }).forEach(entry -> result.append("\n").append(entry.bulletin(format, () -> true)
-                .render("%headline%　%action%{?　%report_time% JST}")));
+        }).forEach(entry -> result.append("\n").append(entry.bulletin(format, language, () -> true)
+                .render(language.text("special.entry"))));
         return result.toString();
     }
 
@@ -138,7 +139,7 @@ final class SpecialEarthquakeReports {
             this.appendix = appendix;
         }
 
-        JmaBulletin bulletin(String format, BooleanSupplier current) {
+        JmaBulletin bulletin(String format, Language language, BooleanSupplier current) {
             String title = text(report.data, "title");
             if (title.isEmpty()) title = PRODUCTS.get(report.product);
             String label = text(report.data, "label");
@@ -157,7 +158,7 @@ final class SpecialEarthquakeReports {
             if (nankai && (warning || attention)) {
                 screenSubtitle = warning ? "巨大地震警戒" : "巨大地震注意";
             }
-            String action = report.action();
+            String action = report.action(language);
             if (!"issued".equals(report.status)) {
                 screenSubtitle = screenSubtitle.isEmpty() ? action : screenSubtitle + "　" + action;
             }

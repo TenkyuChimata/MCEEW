@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import jp.wolfx.mceew.BungeeMessageProcessor;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.testing.TestWebSocketSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -249,6 +250,29 @@ class BungeePluginShellTest {
 
         assertSame(original, harness.shell.configSnapshot());
         assertEquals(0, harness.backend.tasks.size());
+    }
+
+    @Test
+    void languageFollowsCommittedConfigEvenWhenTheRuntimeIsDisabled() throws Exception {
+        write(config(false, "all").replace("language: en", "language: zh-CN"));
+        Harness harness = harness();
+        harness.shell.initialize();
+        assertEquals(Language.ZH_CN, harness.shell.language());
+
+        for (Language language : Language.values()) {
+            write(config(true, "all").replace("language: en", "language: " + language.tag()));
+            assertReload(harness, BungeePluginShell.ReloadOutcome.SUCCESS);
+            assertEquals(language, harness.shell.language());
+            assertEquals(language.text("info.empty"), harness.shell.latestJmaEarthquakeInformation());
+            assertEquals(BungeeCommandService.TestOutcome.DISPATCHED, harness.shell.dispatchTest("alert"));
+            BungeeNotificationTestSupport.runAll(harness.backend);
+            List<String> messages = harness.platform.consoleMessages();
+            assertEquals(language.text("test.warning"), messages.get(messages.size() - 1));
+        }
+        write("language: [");
+        assertReload(harness, BungeePluginShell.ReloadOutcome.INVALID_CONFIG);
+        assertEquals(Language.ZH_TW, harness.shell.language());
+        assertEquals(1, harness.connector.connectionCount());
     }
 
     @Test
@@ -560,7 +584,7 @@ class BungeePluginShellTest {
     }
 
     private static String config(boolean enabled, String mode) {
-        return "platform_config_version: 1\n"
+        return "platform_config_version: 1\nlanguage: en\n"
                 + "global:\n  enabled: " + enabled + "\n"
                 + "targets:\n  default:\n    mode: " + mode + "\n  sources: {}\n"
                 + "groups: {}\nservers: {}\n";

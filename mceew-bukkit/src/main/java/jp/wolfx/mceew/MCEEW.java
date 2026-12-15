@@ -152,14 +152,14 @@ public final class MCEEW extends JavaPlugin {
             int cmp = compareSemver(apiVersion, localVersion);
 
             if (cmp > 0) {
-                getLogger().warning("New plugin version v" + apiVersion
-                        + " detected, Please download a new version from https://www.spigotmc.org/resources/mceew-earthquake-early-warning.104549/");
+                getLogger().warning(runtime.language().text("update.available", apiVersion,
+                        "https://www.spigotmc.org/resources/mceew-earthquake-early-warning.104549/"));
             } else {
-                getLogger().info("Plugin is up to date. Current version: v" + version);
+                getLogger().info(runtime.language().text("update.current", version));
             }
 
         } catch (Exception e) {
-            getLogger().warning("Failed to check for plugin updates via DNS TXT.");
+            getLogger().warning(runtime.language().text("update.failed"));
             getLogger().warning(String.valueOf(e));
         }
     }

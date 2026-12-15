@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import jp.wolfx.mceew.i18n.Language;
 
 import static jp.wolfx.mceew.jma.JmaReport.*;
 
@@ -140,7 +141,8 @@ final class TsunamiAreas {
     }
 
     /** One representative station or coastal estimate, retaining its own name, qualifiers and time. */
-    static void sample(List<JsonObject> areas, String pattern, JmaBulletin.Builder notice, String field) {
+    static void sample(List<JsonObject> areas, String pattern, JmaBulletin.Builder notice, String field,
+                       Language language) {
         String best = "";
         String firstWave = "";
         int bestPriority = -1;
@@ -155,10 +157,10 @@ final class TsunamiAreas {
                 if (value.isEmpty()) {
                     value = wave(object(site, "firstWave"), pattern);
                     if (value.isEmpty()) continue;
-                    value = "第１波 " + value;
+                    value = language.text("tsunami.firstWave", value);
                     priority = 0;
                 } else {
-                    value = "最大波 " + value;
+                    value = language.text("tsunami.maxWave", value);
                 }
                 if (priority > bestPriority) {
                     best = named(text(site, "name"), value);

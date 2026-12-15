@@ -22,6 +22,7 @@ mkdir -p "$runtime/plugins/MCEEW"
 cp "$plugin_jar" "$runtime/plugins/"
 cp "$proxy_jar" "$runtime/proxy.jar"
 unzip -p "$plugin_jar" config.yml | awk '
+  /^language: auto$/ { sub(/auto/, "en") }
   /^[^ #]/ { in_global = ($0 == "global:") }
   in_global && /^  enabled: true$/ { sub(/true/, "false"); disabled++ }
   { print }

@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import jp.wolfx.mceew.VelocityMessageProcessor;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationSource;
 import jp.wolfx.mceew.websocket.WebSocketConnectionManager;
 import org.slf4j.Logger;
@@ -16,8 +17,6 @@ import org.slf4j.Logger;
 final class VelocityMceewRuntime implements AutoCloseable {
     static final URI WOLFX_ENDPOINT = URI.create("wss://ws-api.wolfx.jp/all_eew");
     private static final long RECONNECT_DELAY_SECONDS = 5L;
-    private static final String INFORMATION_NOT_AVAILABLE =
-            "[MCEEW] Earthquake information is not available yet.";
 
     @FunctionalInterface
     interface NotificationOrchestratorFactory {
@@ -132,8 +131,7 @@ final class VelocityMceewRuntime implements AutoCloseable {
                 config.notificationConfigOrNull() == null
                         ? "yyyy/MM/dd HH:mm:ss"
                         : config.notificationConfig().timeFormat());
-        configGeneration = new AtomicReference<>(new ConfigGeneration(
-                processingPolicy(config), config.notificationConfigOrNull(), initialOrchestrator));
+        configGeneration = new AtomicReference<>(new ConfigGeneration(config, initialOrchestrator));
         coreLogger = new VelocityJulLogger(Objects.requireNonNull(logger, "logger"));
         messageProcessor.monitorTsunamiDeadlines(delayScheduler, result -> {
             ConfigGeneration current = configGeneration.get();
@@ -179,8 +177,7 @@ final class VelocityMceewRuntime implements AutoCloseable {
         VelocityNotificationOrchestrator preparedOrchestrator = orchestratorFactory == null
                 ? null
                 : orchestratorFactory.create(config.notificationConfig());
-        return new PreparedConfiguration(new ConfigGeneration(
-                processingPolicy(config), config.notificationConfigOrNull(), preparedOrchestrator));
+        return new PreparedConfiguration(new ConfigGeneration(config, preparedOrchestrator));
     }
 
     synchronized void commitConfiguration(PreparedConfiguration prepared) {
@@ -199,8 +196,10 @@ final class VelocityMceewRuntime implements AutoCloseable {
 
     String bulletinInformation(NotificationSource source, String product) {
         ConfigGeneration current = configGeneration.get();
-        if (current == null || current.notificationConfig == null) return INFORMATION_NOT_AVAILABLE;
-        return messageProcessor.bulletinInformation(source, current.notificationConfig.timeFormat(), product);
+        if (current == null) return Language.resolve("auto").text("info.empty");
+        if (current.notificationConfig == null) return current.language.text("info.empty");
+        return messageProcessor.bulletinInformation(source, current.notificationConfig.timeFormat(),
+                product, current.language);
     }
 
     String latestJmaEarthquakeInformation() {
@@ -213,20 +212,15 @@ final class VelocityMceewRuntime implements AutoCloseable {
 
     private String latestEarthquakeInformation(boolean jma) {
         ConfigGeneration generation = configGeneration.get();
-        if (generation == null || generation.notificationConfig == null) {
-            return INFORMATION_NOT_AVAILABLE;
-        }
+        if (generation == null) return Language.resolve("auto").text("info.empty");
+        if (generation.notificationConfig == null) return generation.language.text("info.empty");
         NotificationSource source = jma
                 ? NotificationSource.JMA_EARTHQUAKE_LIST
                 : NotificationSource.CENC_EARTHQUAKE_LIST;
         String template = generation.notificationConfig.source(source).earthquakeListTemplate();
-        return jma
-                ? messageProcessor.latestJmaEarthquakeList()
-                        .map(presentation -> presentation.render(template, generation.notificationConfig.timeFormat()))
-                        .orElse(INFORMATION_NOT_AVAILABLE)
-                : messageProcessor.latestCencEarthquakeList()
-                        .map(presentation -> presentation.render(template, generation.notificationConfig.timeFormat()))
-                        .orElse(INFORMATION_NOT_AVAILABLE);
+        return (jma ? messageProcessor.latestJmaEarthquakeList() : messageProcessor.latestCencEarthquakeList())
+                .map(presentation -> presentation.render(template, generation.notificationConfig.timeFormat()))
+                .orElseGet(() -> generation.language.text("info.empty"));
     }
 
     boolean dispatchTest(String sourceKey) {
@@ -235,7 +229,7 @@ final class VelocityMceewRuntime implements AutoCloseable {
                 || !isActive()) {
             return false;
         }
-        return generation.notificationOrchestrator.dispatchTest(sourceKey);
+        return generation.notificationOrchestrator.dispatchTest(sourceKey, generation.language);
     }
 
     void clearBossBars(Player player) {
@@ -317,15 +311,16 @@ final class VelocityMceewRuntime implements AutoCloseable {
     private static final class ConfigGeneration implements AutoCloseable {
         private final VelocityMessageProcessor.ProcessingPolicy processingPolicy;
         private final VelocityNotificationConfig notificationConfig;
+        private final Language language;
         private final VelocityNotificationOrchestrator notificationOrchestrator;
 
         private ConfigGeneration(
-                VelocityMessageProcessor.ProcessingPolicy processingPolicy,
-                VelocityNotificationConfig notificationConfig,
+                VelocityConfigSnapshot config,
                 VelocityNotificationOrchestrator notificationOrchestrator
         ) {
-            this.processingPolicy = processingPolicy;
-            this.notificationConfig = notificationConfig;
+            this.processingPolicy = processingPolicy(config);
+            this.notificationConfig = config.notificationConfigOrNull();
+            this.language = config.language();
             this.notificationOrchestrator = notificationOrchestrator;
         }
 

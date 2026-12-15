@@ -3,11 +3,13 @@ package jp.wolfx.mceew.bungeecord;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import jp.wolfx.mceew.jma.JmaBulletin;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import jp.wolfx.mceew.i18n.CommandHelp;
+import jp.wolfx.mceew.i18n.Language;
+import jp.wolfx.mceew.jma.JmaBulletin;
 import net.md_5.bungee.api.CommandSender;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.plugin.Command;
@@ -17,10 +19,6 @@ final class BungeeCommand extends Command implements TabExecutor {
     private static final List<String> INFO_SOURCES = List.of("jma", "cenc", "tsunami", "special");
     private static final List<String> TEST_SOURCES =
             List.of("forecast", "alert", "sc", "fj", "cwa", "cenc", "cq", "tsunami", "special");
-    private static final String RUNTIME_UNAVAILABLE =
-            "§e[MCEEW] MCEEW runtime is not currently available.";
-    private static final String NO_PERMISSION =
-            "§c[MCEEW] You do not have permission to use this command.";
 
     private final BungeeCommandService service;
     private final String version;
@@ -41,7 +39,7 @@ final class BungeeCommand extends Command implements TabExecutor {
             executeSafely(sender, arguments);
         } catch (RuntimeException error) {
             logger.log(Level.SEVERE, "MCEEW BungeeCord command execution failed.", error);
-            send(sender, "§c[MCEEW] Command could not be completed.");
+            send(sender, service.language().text("command.failed"));
         }
     }
 
@@ -61,23 +59,22 @@ final class BungeeCommand extends Command implements TabExecutor {
                 if (arguments.length == 1) {
                     executeReload(sender);
                 } else {
-                    send(sender, "§e[MCEEW] Usage: /eew reload");
+                    send(sender, service.language().text("command.usage", "/eew reload"));
                 }
                 break;
             default:
-                send(sender, "§e[MCEEW] Unknown subcommand. Use /eew to view commands.");
+                send(sender, service.language().text("command.unknown"));
                 break;
         }
     }
 
     private void showRoot(CommandSender sender) {
-        send(sender, "§a[MCEEW] Plugin version: v" + version);
-        send(sender, "§a[MCEEW] Platform: BungeeCord / Waterfall");
-        send(sender, "§a[MCEEW] §3/eew§a - Show available commands");
-        send(sender, "§a[MCEEW] §3/eew info§a - Display latest earthquake information");
+        Language language = service.language();
+        send(sender, language.text("command.version", version));
+        send(sender, language.text("command.platform", "BungeeCord / Waterfall"));
+        CommandHelp.PUBLIC.send(language, message -> send(sender, message));
         if (hasAdminPermission(sender)) {
-            send(sender, "§a[MCEEW] §3/eew test§a - Send a test EEW notification");
-            send(sender, "§a[MCEEW] §3/eew reload§a - Reload plugin configuration");
+            CommandHelp.ADMIN.send(language, message -> send(sender, message));
         }
     }
 
@@ -98,20 +95,16 @@ final class BungeeCommand extends Command implements TabExecutor {
             showInfoUsage(sender);
             return;
         }
-        send(sender, information == null ? RUNTIME_UNAVAILABLE : information);
+        send(sender, information == null ? service.language().text("bungee.unavailable") : information);
     }
 
     private void showInfoUsage(CommandSender sender) {
-        send(sender,
-                "§a[MCEEW] §3/eew info jma§a - Show Japan JMA earthquake information.");
-        send(sender,
-                "§a[MCEEW] §3/eew info cenc§a - Show China CENC earthquake information.");
-        send(sender, "§a[MCEEW] §3/eew info tsunami|special§a - Show tsunami status or special reports (special [product]).");
+        CommandHelp.INFO.send(service.language(), message -> send(sender, message));
     }
 
     private void executeTest(CommandSender sender, String[] arguments) {
         if (!hasAdminPermission(sender)) {
-            send(sender, NO_PERMISSION);
+            send(sender, service.language().text("command.denied"));
             return;
         }
         if (arguments.length != 2) {
@@ -127,14 +120,13 @@ final class BungeeCommand extends Command implements TabExecutor {
             case DISPATCHED:
                 break;
             case IN_PROGRESS:
-                send(sender,
-                        "§e[MCEEW] A configuration reload is in progress; try the test again.");
+                send(sender, service.language().text("test.busy"));
                 break;
             case UNAVAILABLE:
-                send(sender, RUNTIME_UNAVAILABLE);
+                send(sender, service.language().text("bungee.unavailable"));
                 break;
             case FAILED:
-                send(sender, "§c[MCEEW] Test notification could not be dispatched.");
+                send(sender, service.language().text("test.failed"));
                 break;
             default:
                 throw new IllegalStateException("Unhandled test outcome");
@@ -142,46 +134,33 @@ final class BungeeCommand extends Command implements TabExecutor {
     }
 
     private void showTestUsage(CommandSender sender) {
-        send(sender,
-                "§a[MCEEW] §3/eew test forecast§a - Send JMA forecast EEW test.");
-        send(sender, "§a[MCEEW] §3/eew test alert§a - Send JMA alert EEW test.");
-        send(sender, "§a[MCEEW] §3/eew test sc§a - Send Sichuan EEW test.");
-        send(sender, "§a[MCEEW] §3/eew test fj§a - Send Fujian EEW test.");
-        send(sender, "§a[MCEEW] §3/eew test cwa§a - Send Taiwan CWA EEW test.");
-        send(sender, "§a[MCEEW] §3/eew test cenc§a - Send China CENC EEW test.");
-        send(sender, "§a[MCEEW] §3/eew test cq§a - Send Chongqing EEW test.");
-        send(sender, "§a[MCEEW] §3/eew test tsunami|special§a - Send a JMA bulletin test.");
+        CommandHelp.TEST.send(service.language(), message -> send(sender, message));
     }
 
     private void executeReload(CommandSender sender) {
         if (!hasAdminPermission(sender)) {
-            send(sender, NO_PERMISSION);
+            send(sender, service.language().text("command.denied"));
             return;
         }
         service.requestReload(outcome -> {
             switch (outcome) {
                 case SUCCESS:
-                    send(sender, "§a[MCEEW] Configuration reloaded successfully.");
+                    send(sender, service.language().text("reload.success"));
                     break;
                 case IN_PROGRESS:
-                    send(sender, "§e[MCEEW] Configuration reload is already in progress.");
+                    send(sender, service.language().text("reload.busy"));
                     break;
                 case INVALID_CONFIG:
-                    send(sender,
-                            "§c[MCEEW] Configuration could not be read or validated; "
-                                    + "the active state was preserved.");
+                    send(sender, service.language().text("reload.invalid"));
                     break;
                 case RUNTIME_FAILED:
-                    send(sender,
-                            "§c[MCEEW] Reloaded configuration could not be activated; "
-                                    + "the active state was preserved.");
+                    send(sender, service.language().text("reload.activationFailed"));
                     break;
                 case FAILED:
-                    send(sender,
-                            "§c[MCEEW] Configuration reload failed; the active state was preserved.");
+                    send(sender, service.language().text("reload.failed"));
                     break;
                 case UNAVAILABLE:
-                    send(sender, RUNTIME_UNAVAILABLE);
+                    send(sender, service.language().text("bungee.unavailable"));
                     break;
                 default:
                     throw new IllegalStateException("Unhandled reload outcome: " + outcome);

@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.message.WolfxFields;
 
 /** Identity and chronology of one official bulletin, independent of the enclosing cache digest. */
@@ -65,8 +66,8 @@ final class JmaReport {
         return "cancelled".equals(status) ? 2 : "corrected".equals(status) ? 1 : 0;
     }
 
-    String action() {
-        return "cancelled".equals(status) ? "取消" : "corrected".equals(status) ? "訂正" : "発表";
+    String action(Language language) {
+        return language.text("report." + status);
     }
 
     void identify(JmaBulletin.Builder bulletin, String format) {

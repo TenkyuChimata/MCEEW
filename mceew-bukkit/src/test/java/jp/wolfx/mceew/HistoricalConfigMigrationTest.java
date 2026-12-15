@@ -1,5 +1,7 @@
 package jp.wolfx.mceew;
 
+import jp.wolfx.mceew.i18n.ConfigComments;
+import jp.wolfx.mceew.i18n.Language;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.DynamicTest;
@@ -136,12 +138,37 @@ class HistoricalConfigMigrationTest {
         // Read the on-disk null threshold keys too. Bukkit omits them from getKeys().
         Map<?, ?> bundled = new Yaml().load(new String(defaultBytes(), StandardCharsets.UTF_8));
         assertEquals(11, bundled.get("config-version"));
+        assertEquals("auto", bundled.get("language"));
+        assertTrue(upgraded.contains(ConfigComments.comment(Language.resolve("auto"), "language")));
         Map<?, ?> saved = new Yaml().load(upgraded);
         assertEquals(bundled, saved);
 
         assertEquals(ConfigManager.Outcome.UNCHANGED, context.manager.prepareConfig().outcome());
         assertEquals(upgraded, Files.readString(context.configPath));
         assertArrayEquals(original, Files.readAllBytes(result.backup()));
+        assertEquals(1, backupCount(context.dataDirectory));
+    }
+
+    @Test
+    void v10RetainsAdminCommentsAndLiteralScalarsAcrossUpgradeAndLanguageChange() throws Exception {
+        TestContext context = context("comments");
+        String original = "# Local header 🐱\n" + new String(resourceBytes(RELEASE_2_10_0), StandardCharsets.UTF_8)
+                .replace("enable_jp: true", "enable_jp: false # Local inline note")
+                + "\n# Custom section\nextra: |+ # My block\n  # Date-time format\n  %region%\n\n\n";
+        writeBytes(context.configPath, original.getBytes(StandardCharsets.UTF_8));
+        assertEquals(ConfigManager.Outcome.UPGRADED, context.manager.prepareConfig().outcome());
+        String upgraded = Files.readString(context.configPath);
+        assertTrue(upgraded.contains("# Local header 🐱"));
+        assertTrue(upgraded.contains("# Local inline note"));
+        assertTrue(upgraded.contains("# Custom section"));
+        assertTrue(upgraded.contains("# My block"));
+        assertTrue(upgraded.contains("language: auto"));
+        Files.writeString(context.configPath, upgraded.replace("language: auto", "language: ja"));
+        context.manager.prepareConfig();
+        String translated = Files.readString(context.configPath);
+        assertTrue(translated.contains(ConfigComments.comment(Language.JA, "language")));
+        assertEquals(((Map<?, ?>) new Yaml().load(original)).get("extra"),
+                ((Map<?, ?>) new Yaml().load(translated)).get("extra"));
         assertEquals(1, backupCount(context.dataDirectory));
     }
 

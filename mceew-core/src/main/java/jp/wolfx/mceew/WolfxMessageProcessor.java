@@ -8,11 +8,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import jp.wolfx.mceew.format.EarthquakeTimeFormatter;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.jma.JmaBulletin;
 import jp.wolfx.mceew.jma.JmaBulletinTracker;
 import jp.wolfx.mceew.message.MinimumIntensity;
-import jp.wolfx.mceew.message.RealtimeReportTracker;
 import jp.wolfx.mceew.message.RealtimeEewEvent;
+import jp.wolfx.mceew.message.RealtimeReportTracker;
 import jp.wolfx.mceew.message.WolfxFields;
 import jp.wolfx.mceew.message.WolfxMessageRouter;
 import jp.wolfx.mceew.notification.BossBarNotice;
@@ -236,8 +237,9 @@ public class WolfxMessageProcessor {
         bulletins.stopMonitoring();
     }
 
-    public String bulletinInformation(NotificationSource source, String timeFormat, String product) {
-        return bulletins.information(source, timeFormat, product);
+    public String bulletinInformation(NotificationSource source, String timeFormat, String product,
+                                      Language language) {
+        return bulletins.information(source, timeFormat, product, language);
     }
 
     public boolean hasJmaCacheValue() {

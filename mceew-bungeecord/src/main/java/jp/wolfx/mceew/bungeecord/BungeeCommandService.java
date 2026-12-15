@@ -1,6 +1,7 @@
 package jp.wolfx.mceew.bungeecord;
 
 import java.util.function.Consumer;
+import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationSource;
 
 interface BungeeCommandService {
@@ -10,6 +11,8 @@ interface BungeeCommandService {
         UNAVAILABLE,
         FAILED
     }
+
+    Language language();
 
     String latestJmaEarthquakeInformation();
 
