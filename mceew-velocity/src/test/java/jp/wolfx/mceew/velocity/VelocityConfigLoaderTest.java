@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
+import jp.wolfx.mceew.i18n.ConfigComments;
 import jp.wolfx.mceew.i18n.Language;
 import jp.wolfx.mceew.notification.NotificationIntent;
 import jp.wolfx.mceew.notification.NotificationIntentFactory;
@@ -83,6 +84,22 @@ class VelocityConfigLoaderTest implements ConfigLanguageContract.Proxy {
         String cenc = notifications.source(NotificationSource.CENC_EARTHQUAKE_LIST).earthquakeListTemplate();
         assertTrue(cenc.startsWith("§b中国地震台网 地震速报"));
         assertTrue(cenc.contains("{?\n§7发布（UTC+8） §f%issued_time%}"));
+    }
+
+    @Test
+    void upgradedChannelCommentsIncludeBossBarsWithoutChangingCustomText() throws Exception {
+        Path file = temporaryDirectory.resolve("config.yml");
+        String previous = "# Keys are broadcast, title, and alert; alert enables the configured sound.";
+        String custom = previous + " Local override.\n";
+        String yaml = validConfig("all").replace("language: en\n", "")
+                + "# Minimum shaking for automatic chat, console, titles and supported sounds.\n"
+                + previous + "\n" + custom + "note: |\n  " + previous + "\n";
+        Files.writeString(file, yaml);
+        Language language = loadLanguage(temporaryDirectory);
+        String upgraded = Files.readString(file);
+        assertTrue(upgraded.contains("# " + ConfigComments.comment(language, "minimum.velocity")));
+        assertTrue(upgraded.contains("# " + ConfigComments.comment(language, "velocity.keys")));
+        assertTrue(upgraded.endsWith(custom + "note: |\n  " + previous + "\n"));
     }
 
     @Test

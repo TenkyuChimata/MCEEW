@@ -173,6 +173,20 @@ class HistoricalConfigMigrationTest {
     }
 
     @Test
+    void v10CommentsStayOutsideMultilineMessagesWhenBukkitChangesIndentation() throws Exception {
+        TestContext context = context("custom-indent");
+        String original = "config-version: 10\nMessage:\n    Forecast:\n"
+                + "        broadcast: |-\n            %region%\n            %shindo%\n"
+                + "        # Local title note\n        title: 'Custom title'\n";
+        writeBytes(context.configPath, original.getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(ConfigManager.Outcome.UPGRADED, context.manager.prepareConfig().outcome());
+        assertEquals("%region%\n%shindo%", load(context.configPath).getString("Message.Forecast.broadcast"));
+        assertTrue(Files.readString(context.configPath).contains("# Local title note"));
+        assertEquals(ConfigManager.Outcome.UNCHANGED, context.manager.prepareConfig().outcome());
+    }
+
+    @Test
     void v10KeepsCustomizedTemplatesEvenWhenAnOlderReleaseUsedThemAsDefaults() throws Exception {
         TestContext context = context("custom-2.10.0");
         YamlConfiguration config = loadResource(RELEASE_2_10_0);

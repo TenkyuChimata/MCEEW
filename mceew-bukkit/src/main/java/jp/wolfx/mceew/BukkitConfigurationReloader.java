@@ -32,17 +32,13 @@ final class BukkitConfigurationReloader {
     synchronized boolean prepareAndApply() {
         try {
             preparation.prepare();
-        } catch (ConfigManager.ConfigPreparationException error) {
-            return false;
-        }
-        try {
             reloadConfig.run();
             applyRuntimeConfiguration.run();
             return true;
+        } catch (ConfigManager.ConfigPreparationException error) {
+            return false;
         } catch (RuntimeException error) {
-            logger.log(Level.SEVERE,
-                    "Configuration was prepared but could not be loaded into the runtime.",
-                    error);
+            logger.log(Level.SEVERE, "Configuration could not be prepared or applied.", error);
             return false;
         }
     }

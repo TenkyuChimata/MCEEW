@@ -222,9 +222,8 @@ public final class JmaBulletinTracker {
 
     private synchronized boolean nationalCurrent(long generation, State state) {
         if (generation != noticeGeneration) return false;
-        if (awaiting) {
-            return state == State.LEASE_EXPIRED && current.lease != null && !clock.instant().isBefore(current.lease);
-        }
+        // A pending loss-of-verification notice remains relevant across a disconnect.
+        if (awaiting && !state.unavailable()) return false;
         return current.stateAt(clock.instant()) == state;
     }
 
@@ -287,7 +286,10 @@ public final class JmaBulletinTracker {
         State state = current.stateAt(clock.instant());
         String revision = !state.unavailable() && current.report != null && "corrected".equals(current.report.status)
                 ? current.report.action(language) : "";
-        String result = current.describe(state, revision, pattern, language).build(false).render(
+        JmaBulletin.Builder details = current.describe(state, revision, pattern, language);
+        // A deadline can outlive verification. The query labels it as "Verified until".
+        if (state.unavailable() || state == State.CANCELLED) details.put("valid_until", "");
+        String result = details.build(false).render(
                 language.text("tsunami.detail") + (state.hazard() ? language.text("tsunami.comment") : ""));
         if (state.allowsObservations()) {
             for (JmaReport report : observations.values()) {

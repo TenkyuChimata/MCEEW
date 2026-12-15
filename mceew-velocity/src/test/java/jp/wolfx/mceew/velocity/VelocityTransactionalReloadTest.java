@@ -348,6 +348,22 @@ class VelocityTransactionalReloadTest {
     }
 
     @Test
+    void invalidYamlTagsDoNotLeaveStartupOrReloadInProgress() {
+        String base = config(true, true, null, "all");
+        ReloadHarness harness = reloadHarness("invalid-tags", base.replace("language: en", "language: !!str [en]"));
+        assertEquals("FAILED", harness.plugin.lifecycleStateName());
+
+        writeConfig(harness.dataDirectory, base + "notifications: {bossbar: {duration_seconds: !!int 30s}}\n");
+        assertEquals(List.of(MCEEWVelocity.ReloadOutcome.FAILED), harness.reload());
+        assertFalse(harness.plugin.isReloadInProgress());
+
+        writeConfig(harness.dataDirectory, base);
+        assertEquals(List.of(MCEEWVelocity.ReloadOutcome.SUCCESS), harness.reload());
+        assertTrue(harness.plugin.hasOperationalRuntime());
+        assertEquals(1, harness.connector.connectionCount());
+    }
+
+    @Test
     void failedStartupCanReloadInvalidThenRecoverWithoutProxyRestart() {
         Path data = temporaryDirectory.resolve("startup-recovery");
         writeConfig(data, "platform_config_version: [\n");

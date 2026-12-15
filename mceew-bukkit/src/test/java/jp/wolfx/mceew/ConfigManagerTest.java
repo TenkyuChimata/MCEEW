@@ -240,6 +240,22 @@ class ConfigManagerTest implements ConfigLanguageContract {
     }
 
     @Test
+    void invalidTaggedNumberFailsReloadWithoutResettingTheConfiguration() throws Exception {
+        TestContext context = context(new FaultFileAccess());
+        Files.createDirectories(context.dataDirectory);
+        String invalid = "config-version: 11\nBossBar:\n  duration_seconds: !!int 30s\n";
+        Files.writeString(context.configPath, invalid);
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        Runnable unexpected = () -> { throw new AssertionError("invalid config reached the runtime"); };
+        BukkitConfigurationReloader reloader = new BukkitConfigurationReloader(
+                context.manager::prepareConfig, unexpected, unexpected, logger);
+
+        assertFalse(reloader.prepareAndApply());
+        assertEquals(invalid, Files.readString(context.configPath));
+    }
+
+    @Test
     void invalidYamlIsBackedUpAndReplacedWithRunnableDefaults() throws Exception {
         TestContext context = context(new FaultFileAccess());
         byte[] invalid = "Action:\n  title: [unterminated\n".getBytes(StandardCharsets.UTF_8);

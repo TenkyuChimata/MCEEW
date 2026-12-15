@@ -88,6 +88,9 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
             IntentBuilder builder
     ) {
         return new BungeeNotificationEvent() {
+            // One ordered delivery, with four possible chat/title combinations.
+            private final NotificationIntent[] intents = new NotificationIntent[4];
+
             @Override
             public NotificationSource source() {
                 return source;
@@ -95,7 +98,13 @@ final class BungeeNotificationOrchestrator implements BungeeNotificationSink {
 
             @Override
             public NotificationIntent build(BungeeConfigSnapshot.ChannelPolicy channels) {
-                return builder.build(channels);
+                // These bulletins may expire or be superseded between recipients.
+                if (source == NotificationSource.JMA_TSUNAMI || source == NotificationSource.JMA_SPECIAL_EQ) {
+                    return builder.build(channels);
+                }
+                int index = (channels.broadcast() ? 1 : 0) | (channels.title() ? 2 : 0);
+                if (intents[index] == null) intents[index] = builder.build(channels);
+                return intents[index];
             }
         };
     }

@@ -28,6 +28,10 @@ public final class ConfigComments {
     }
 
     public String localize(String yaml, Language language) {
+        return localize(yaml, language, Map.of());
+    }
+
+    public String localize(String yaml, Language language, Map<String, String> revisedKeys) {
         Matcher lines = LINE.matcher(yaml);
         int index = 0;
         StringBuilder output = new StringBuilder();
@@ -39,7 +43,7 @@ public final class ConfigComments {
             String comment = line.substring(hash + 1).trim();
             String key = KEYS.get(comment);
             if (key == null) continue;
-            String translated = comment(language, key);
+            String translated = comment(language, revisedKeys.getOrDefault(key, key));
             if (translated.equals(comment)) continue;
             int start = line.indexOf(comment, hash + 1);
             lines.appendReplacement(output, Matcher.quoteReplacement(

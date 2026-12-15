@@ -44,7 +44,7 @@ Velocity でボスバーを表示するには Minecraft Java Edition 1.9 以降�
 Velocity と BungeeCord/Waterfall の設定バージョンは 1 のままです。どの環境でも `language: auto` が追加され、カスタムテンプレートは維持されます。
 
 チャット通知を無効にしていた場合も、更新後はボスバーが有効になります。
-無効にするには Bukkit で `Action.bossbar: false`、Velocity で `notifications.defaults.bossbar: false` を指定します。
+既定で無効にするには、Bukkit では `Action` の下、Velocity では `notifications` 内の `defaults` の下に `bossbar: false` を指定します。Velocity では配信元やバックエンドごとの上書き設定も確認してください。
 各環境の設定例は[設定とアップグレードのガイド](docs/CONFIGURATION.ja.md#ボスバー)をご覧ください。
 
 ## コマンドと権限

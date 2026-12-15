@@ -40,7 +40,7 @@ MCEEW 将 Wolfx 提供的地震预警、地震报告和海啸信息带入 Minecr
 
 **从 2.10.0 升级时**，Bukkit 会将原文件备份为 `config.yml.v10.bak`，并将配置版本从 10 升至 11。Velocity 和 BungeeCord/Waterfall 的配置版本仍为 1。各平台都会添加 `language: auto` 并保留自定义模板。
 
-升级后默认启用 Boss 栏，即使之前已关闭聊天通知。要关闭 Boss 栏，请在 Bukkit 设置 `Action.bossbar: false`，或在 Velocity 设置 `notifications.defaults.bossbar: false`。各平台示例见[配置与升级指南](docs/CONFIGURATION.zh-CN.md#boss-栏)。
+升级后默认启用 Boss 栏，即使之前已关闭聊天通知。要改为默认关闭，请在 Bukkit 的 `Action` 下，或 Velocity 的 `notifications` → `defaults` 下设置 `bossbar: false`。在 Velocity 上还请检查各数据源和后端服务器的覆盖设置。示例见[配置与升级指南](docs/CONFIGURATION.zh-CN.md#boss-栏)。
 
 ## 命令与权限
 

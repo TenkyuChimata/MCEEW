@@ -245,7 +245,9 @@ when a feed's automatic notifications are off.
 
 ### Tsunami status
 
-`/eew info tsunami` shows the current verification status. When verified
+`/eew info tsunami` shows the current verification status. The verification
+deadline appears only while the information is verified. It is separate from
+the official expiry of the bulletin. When verified
 information is available, it lists all named coasts by level, a representative
 first wave and forecast height, and related observations with their issue times.
 The default chat message names up to two coasts at the highest level, counts
@@ -422,7 +424,7 @@ defaults above and reapply your changes.
 For version 11, Bukkit backs up the file before filling in missing required
 settings or repairing type errors. If `language` is missing, Bukkit adds
 `language: auto`. If `language` is present but invalid, correct it manually.
-If the YAML cannot be parsed, Bukkit saves
+If Bukkit reports a YAML syntax error, MCEEW saves
 `config.yml.invalid.bak` and generates fresh defaults. A compatible file marked
 with a newer version loads read-only. An incompatible newer file or an
 unrecognized unversioned layout requires administrator action.

@@ -126,6 +126,8 @@ class BungeeConfigLoaderTest implements ConfigLanguageContract.Proxy {
     void malformedYamlIsRejected() throws Exception {
         write("platform_config_version: [\n");
         assertErrorContains("Malformed BungeeCord config");
+        write("platform_config_version: !!int invalid\n");
+        assertErrorContains("Malformed BungeeCord config");
     }
 
     @Test

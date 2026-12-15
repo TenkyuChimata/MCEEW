@@ -40,7 +40,7 @@ MCEEW 將 Wolfx 提供的地震預警、地震報告和海嘯資訊帶入 Minecr
 
 **從 2.10.0 升級時**，Bukkit 會將原檔案備份為 `config.yml.v10.bak`，並將設定版本從 10 升至 11。Velocity 和 BungeeCord/Waterfall 的設定版本仍為 1。各平台都會新增 `language: auto` 並保留自訂範本。
 
-升級後預設啟用 Boss 血條，即使之前已關閉聊天通知。要關閉 Boss 血條，請在 Bukkit 設定 `Action.bossbar: false`，或在 Velocity 設定 `notifications.defaults.bossbar: false`。各平台範例見[設定與升級指南](docs/CONFIGURATION.zh-TW.md#boss-血條)。
+升級後預設啟用 Boss 血條，即使之前已關閉聊天通知。要改為預設關閉，請在 Bukkit 的 `Action` 下，或 Velocity 的 `notifications` → `defaults` 下設定 `bossbar: false`。在 Velocity 上也請檢查各資料來源和後端伺服器的覆寫設定。範例見[設定與升級指南](docs/CONFIGURATION.zh-TW.md#boss-血條)。
 
 ## 指令與權限
 

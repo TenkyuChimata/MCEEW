@@ -45,8 +45,12 @@ final class BukkitConfigComments {
         String[] lines = saved.split("\n", -1);
         for (int i = 0; i < lines.length; i++) {
             StringBuilder note = comments.before.remove(keys.get(i));
-            // Extra blank lines could change the previous block scalar's trailing newlines.
-            if (note != null) result.append(note);
+            if (note != null) {
+                // Bukkit can change indentation. A deeper comment would become part of a
+                // preceding block scalar, including a template broadcast to players.
+                String indent = lines[i].substring(0, lines[i].length() - lines[i].stripLeading().length());
+                note.toString().lines().forEach(line -> result.append(indent).append(line).append('\n'));
+            }
             result.append(lines[i]);
             if (i < lines.length - 1) result.append('\n');
         }
@@ -82,9 +86,7 @@ final class BukkitConfigComments {
             Map.Entry<Integer, String> key = keys.ceilingEntry(i);
             String path = key == null ? "<end>" : key.getValue();
             if (i < keys.firstKey()) path = "";
-            int indent = lines[i].length() - lines[i].stripLeading().length();
-            before.computeIfAbsent(path, ignored -> new StringBuilder())
-                    .append(" ".repeat(indent)).append(note).append('\n');
+            before.computeIfAbsent(path, ignored -> new StringBuilder()).append(note).append('\n');
         }
     }
 

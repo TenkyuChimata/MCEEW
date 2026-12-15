@@ -47,10 +47,10 @@ boss bars require Java Edition 1.9 or newer. Velocity sound requires Java Editio
 the file from version 10 to 11. Velocity and BungeeCord/Waterfall keep version 1.
 All editions add `language: auto` and preserve custom templates.
 
-Boss bars are enabled on upgrade, including when chat is muted. To opt out,
-set `Action.bossbar: false` on Bukkit or `notifications.defaults.bossbar: false`
-on Velocity. The [configuration and upgrade guide](docs/CONFIGURATION.md#boss-bars)
-includes examples for each platform.
+Boss bars are enabled on upgrade, even with chat muted. To turn them off by
+default, set `bossbar: false` under `Action` on Bukkit or under `defaults`
+inside `notifications` on Velocity. Check any Velocity source and backend
+overrides too. See the [configuration examples](docs/CONFIGURATION.md#boss-bars).
 
 ## Commands and permissions
 

@@ -173,6 +173,45 @@ class JmaBulletinTrackerTest {
     }
 
     @Test
+    void disconnectBeforeDeliveryDoesNotSwallowTheOnlyLossOfVerificationNotice() {
+        JsonObject frame = tsunami("warning");
+        send(frame);
+        frame.addProperty("trusted", false);
+        JmaBulletin pending = send(frame).get(0);
+        assertTrue(pending.isCurrent());
+        assertFalse(pending.prominent());
+        tracker.connectionChanged(false);
+        assertTrue(pending.isCurrent());
+        tracker.connectionChanged(true);
+        assertTrue(pending.isCurrent());
+        assertTrue(send(frame).isEmpty());
+
+        frame.addProperty("trusted", true);
+        frame.addProperty("validUntil", clock.now.plusSeconds(120).toString());
+        assertEquals("再確認", send(frame).get(0).render("%action%"));
+        assertFalse(pending.isCurrent());
+    }
+
+    @Test
+    void queryOnlyShowsAVerificationDeadlineForVerifiedInformation() {
+        JsonObject frame = tsunami("warning");
+        String deadline = JmaReport.format(JmaReport.instant(frame, "validUntil"), FORMAT);
+        send(frame);
+        for (Language language : Language.values()) {
+            assertTrue(tracker.information(NotificationSource.JMA_TSUNAMI, FORMAT, "", language).contains(deadline));
+        }
+
+        frame.addProperty("trusted", false);
+        JmaBulletin unavailable = send(frame).get(0);
+        assertEquals(deadline, unavailable.render("%valid_until%")); // Custom templates retain the source field.
+        for (Language language : Language.values()) {
+            String query = tracker.information(NotificationSource.JMA_TSUNAMI, FORMAT, "", language);
+            assertTrue(query.contains(language.text("tsunami.state.UNVERIFIED")));
+            assertFalse(query.contains(deadline), query);
+        }
+    }
+
+    @Test
     void untrustedUnknownAndLastKnownCannotSupplyAnAllClearOrACurrentWarning() {
         JsonObject major = tsunami("major_warning");
         JsonObject frame = major.deepCopy();

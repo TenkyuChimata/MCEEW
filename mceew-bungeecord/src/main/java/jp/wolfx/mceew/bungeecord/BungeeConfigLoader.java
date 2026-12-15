@@ -22,7 +22,6 @@ import org.yaml.snakeyaml.DumperOptions.FlowStyle;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
-import org.yaml.snakeyaml.error.YAMLException;
 import org.yaml.snakeyaml.events.Event;
 import org.yaml.snakeyaml.events.ScalarEvent;
 import org.yaml.snakeyaml.nodes.MappingNode;
@@ -145,7 +144,8 @@ final class BungeeConfigLoader {
         Object document;
         try {
             document = new Yaml(new SafeConstructor(options)).load(yaml);
-        } catch (YAMLException error) {
+        } catch (RuntimeException error) {
+            // Invalid YAML tags can also throw NumberFormatException or ClassCastException.
             throw new BungeeConfigException("Malformed " + description, error);
         }
         if (!(document instanceof Map)) {
